@@ -22,6 +22,18 @@ export const STAR_LEVELS: StarLevel[] = [
   { stars: 175, title: 'Brain Boss', reward: 'card-rainbow' },
   { stars: 275, title: 'Math Wizard', reward: 'buddy-unicorn' },
   { stars: 400, title: 'Math Legend', reward: 'avatar-crown' },
+  { stars: 550, title: 'Number Knight', reward: 'avatar-ninja' },
+  { stars: 725, title: 'Puzzle Pro', reward: 'buddy-dino' },
+  { stars: 925, title: 'Equation Explorer', reward: 'card-space' },
+  { stars: 1150, title: 'Brain Champion', reward: 'bg-ocean' },
+  { stars: 1400, title: 'Quiz Captain', reward: 'avatar-wizard' },
+  { stars: 1700, title: 'Math Master', reward: 'buddy-dragon' },
+  { stars: 2050, title: 'Number Hero', reward: 'bg-rainbow' },
+  { stars: 2450, title: 'Genius Guru', reward: 'avatar-robot' },
+  { stars: 2900, title: 'Super Genius', reward: 'card-ruby' },
+  { stars: 3400, title: 'Grand Champion', reward: 'card-ocean' },
+  { stars: 4000, title: 'Math Emperor', reward: 'bg-candy' },
+  { stars: 5000, title: 'Infinity Champion', reward: 'avatar-alien' },
 ];
 
 export interface StarProgress {

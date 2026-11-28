@@ -30,7 +30,7 @@ export function StarLevelCard({ stars }: { stars: number }) {
       <Text style={styles.next}>
         {p.next
           ? `${p.next.stars - stars} more ⭐ to ${p.next.title}${reward ? ` and a free ${reward.name}` : ''}`
-          : 'Top level! You are a Math Legend.'}
+          : `Top level! You are an ${p.title}.`}
       </Text>
     </View>
   );
