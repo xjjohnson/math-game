@@ -14,6 +14,18 @@ describe('star levels', () => {
     }
   });
 
+  it('has no duplicate rewards and every level needs more stars than the last', () => {
+    const rewards = STAR_LEVELS.map((l) => l.reward).filter(Boolean);
+    expect(new Set(rewards).size).toBe(rewards.length);
+    STAR_LEVELS.slice(1).forEach((l, i) => expect(l.stars).toBeGreaterThan(STAR_LEVELS[i].stars));
+  });
+
+  it('keeps going past the old top level (400 stars)', () => {
+    expect(starProgress(400)).toMatchObject({ level: 8, span: 150 });
+    expect(starProgress(560).level).toBe(9);
+    expect(grantStarRewards(makeProfile({ stars: 560 })).profile.unlocks).toContain('avatar-ninja');
+  });
+
   it('reports level and progress to the next one', () => {
     expect(starProgress(0)).toMatchObject({ level: 1, into: 0, span: 10 });
     expect(starProgress(30)).toMatchObject({ level: 3, into: 5, span: 25 });
