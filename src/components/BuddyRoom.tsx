@@ -488,7 +488,7 @@ export function BuddyRoom(props: Props) {
     }
     const item = piece.item;
     if (!tidying && item) {
-      if (!item.light) bump(piece.key, 'wiggle');
+      if (!item.light) bump(piece.key, item.squishy ? 'squish' : 'wiggle');
       if (item.light) {
         setLit((set) => {
           const next = new Set(set);

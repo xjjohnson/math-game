@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, Ellipse, G, Line, Path, Polygon, Rect } from 'react-native-svg';
 
+import { DUMPLINGS, type DumplingLook } from '@/constants/dumplings';
 import { BRIGHT, INK, inkWidth, shade, SHINE, SOFT, tint } from '@/constants/artStyle';
 
 /**
@@ -31,7 +32,31 @@ const thin = (o: Kit['o'], k: number): Kit['o'] => ({ ...o, strokeWidth: o.strok
 
 const shine = (cx: number, cy: number, r: number) => <Ellipse cx={cx} cy={cy} rx={r} ry={r * 0.7} fill={SHINE} opacity={0.75} />;
 
+
+/** A round squishy dumpling with pleats and a sleepy smile. */
+const dumpling = (d: DumplingLook): Draw => ({ o }) => (
+  <G>
+    <Ellipse cx={50} cy={95} rx={34} ry={4} fill="#000" opacity={0.12} />
+    <Path d="M10 78 C4 50 24 26 50 26 C76 26 96 50 90 78 C88 90 70 94 50 94 C30 94 12 90 10 78 Z" fill={d.dough} {...o} />
+    <Path d="M30 30 Q34 20 38 28 Q42 16 46 27 Q50 14 54 27 Q58 16 62 28 Q66 20 70 30" fill={d.rim} {...o} />
+    <Ellipse cx={30} cy={74} rx={7} ry={4.5} fill={d.rim} opacity={0.75} />
+    <Ellipse cx={70} cy={74} rx={7} ry={4.5} fill={d.rim} opacity={0.75} />
+    <Path d="M36 66 Q39 62 42 66" fill="none" {...o} />
+    <Path d="M58 66 Q61 62 64 66" fill="none" {...o} />
+    <Path d="M45 72 Q50 77 55 72" fill="none" {...o} />
+    {shine(28, 48, 6)}
+    {d.gold ? (
+      <G fill="#FFFFFF" opacity={0.95}>
+        <Polygon points="76,42 78,47 83,48 78,50 76,55 74,50 69,48 74,47" />
+        <Polygon points="20,60 21.5,63 25,64 21.5,65 20,68 18.5,65 15,64 18.5,63" />
+        <Polygon points="52,38 53,41 56,42 53,43 52,46 51,43 48,42 51,41" />
+      </G>
+    ) : null}
+  </G>
+);
+
 const DRAWINGS: Record<string, Draw> = {
+  ...Object.fromEntries(DUMPLINGS.map((d) => [d.id, dumpling(d)])),
   couch: ({ o }) => (
     <G>
       <Rect x={8} y={30} width={84} height={40} rx={12} fill={SKY} {...o} />
