@@ -64,3 +64,5 @@ stops when Animations is off in Settings or the phone's reduce-motion setting is
 - Buddies that wander a little on their own when left alone for a while.
 - Cupboard and oven doors that ease open instead of snapping.
 - Buddies helping with other jobs (stacking shelves in the shop, reading in the library).
+
+12. **Squishies squish.** Room items with `squishy` (the dumpling toys) squash flat and jiggle back like jelly when tapped (`squish` bounce in `Lively`) instead of wiggling.

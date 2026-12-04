@@ -53,7 +53,7 @@ export function useTimesOn(on: boolean): number {
 /** A quick wobble back to still after a squash. */
 const SETTLE = { damping: 10, stiffness: 260 };
 
-export type BounceKind = 'hop' | 'wiggle' | 'land' | 'shake' | 'pop';
+export type BounceKind = 'hop' | 'wiggle' | 'land' | 'shake' | 'pop' | 'squish';
 
 interface LivelyProps {
   children: ReactNode;
@@ -121,6 +121,9 @@ export function Lively({
       squash.value = withSequence(withDelay(370, withTiming(0.7, { duration: 70 })), withSpring(0, SETTLE));
     } else if (bounceKind === 'land') {
       squash.value = withSequence(withTiming(1, { duration: 80 }), withSpring(0, SETTLE));
+    } else if (bounceKind === 'squish') {
+      // Squashed flat under a thumb, then jiggles back like jelly.
+      squash.value = withSequence(withTiming(3.2, { duration: 90 }), withSpring(0, { damping: 3.5, stiffness: 190 }));
     } else if (bounceKind === 'pop') {
       // Stretches up tall for a moment, like something just popped on, and wobbles back.
       squash.value = withSequence(withTiming(-1.2, { duration: 90 }), withSpring(0, SETTLE));
