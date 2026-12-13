@@ -12,11 +12,11 @@ import { clothOf, lookOf, moodOf, outfitOf } from '@/utils/wardrobe';
 /** A buddy's outfit as things to draw. */
 export function dressedOf(profile: Profile, buddyId: string): Dressed {
   const outfit = outfitOf(profile, buddyId);
-  const emoji = (id?: string) => (id ? findWearable(id)?.emoji : undefined);
+  // Hats, glasses and neckwear are kept as wearable ids: BuddyFigure draws them (not as emoji).
   return {
-    hat: emoji(outfit.hat),
-    face: emoji(outfit.face),
-    neck: emoji(outfit.neck),
+    hat: outfit.hat,
+    face: outfit.face,
+    neck: outfit.neck,
     feet: outfit.feet,
     shirt: outfit.shirt ? findWearable(outfit.shirt)?.color : undefined,
   };

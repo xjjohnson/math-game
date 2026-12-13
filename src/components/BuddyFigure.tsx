@@ -5,7 +5,8 @@ import Svg, { Circle, ClipPath, Defs, Ellipse, G, Rect } from 'react-native-svg'
 
 import { Text } from '@/components/AppText';
 import { useArmWave } from '@/components/Motion';
-import { BARE_SHOES, shoeLook } from '@/components/PersonAccessories';
+import { DEFAULT_HEAD_FIT, HEAD_FIT } from '@/components/DrawnHeads';
+import { BARE_SHOES, Glasses, Hat, Neckwear, shoeLook, type Fit } from '@/components/PersonAccessories';
 import type { Mood } from '@/components/PersonFigure';
 import { PopIn } from '@/components/PopIn';
 import { Sticker } from '@/components/Sticker';
@@ -14,6 +15,7 @@ import { INK, inkWidth, shade } from '@/constants/artStyle';
 
 /** What a buddy has on, ready to draw. */
 export interface Dressed {
+  /** Wearable ids (from constants/wardrobe), drawn as hats, glasses and neckwear. */
   hat?: string;
   face?: string;
   neck?: string;
@@ -86,6 +88,20 @@ export function BuddyFigure({ value, size, fur, belly, dressed, gift, wave, mood
     );
   };
 
+  // Where this head's top, width and eyes are, so accessories sit ON it. People are drawn with a
+  // head half their height, so `u` scales accessory sizes to match.
+  const hf = HEAD_FIT[value] ?? DEFAULT_HEAD_FIT;
+  const headD = head * hf.d;
+  const fit: Fit = {
+    u: headD * 2,
+    cx: s / 2,
+    headD,
+    headTop: head * hf.top,
+    eyeY: head * hf.eye,
+    line: Math.max(1.5, line * 0.8),
+    edge: { borderWidth: Math.max(1.5, line * 0.8), borderColor: INK },
+  };
+
   const bx = s / 2 - bodyW / 2;
   return (
     <View style={{ width: s, height: s }} accessibilityElementsHidden importantForAccessibility="no">
@@ -133,20 +149,13 @@ export function BuddyFigure({ value, size, fur, belly, dressed, gift, wave, mood
       <View style={[styles.part, styles.head, { top: 0, left: (s - head) / 2, width: head, height: head }]}>
         <Sticker value={value} size={Math.round(head * 0.8)} />
       </View>
-      {dressed.neck ? (
-        <Text style={[styles.part, styles.center, { fontSize: Math.round(s * 0.17), top: head * 0.86, width: s }]}>
-          {dressed.neck}
-        </Text>
-      ) : null}
-      {dressed.face ? (
-        <Text style={[styles.part, styles.center, { fontSize: Math.round(s * 0.27), top: head * 0.24, width: s }]}>
-          {dressed.face}
-        </Text>
-      ) : null}
-      {dressed.hat ? (
-        <Text style={[styles.part, styles.center, { fontSize: Math.round(s * 0.3), top: -s * 0.15, width: s }]}>
-          {dressed.hat}
-        </Text>
+      {/* Hats, glasses and neckwear are drawn (not emoji) and anchored to this head's own top, eyes and chin. */}
+      {dressed.neck || dressed.face || dressed.hat ? (
+        <View style={StyleSheet.absoluteFill} pointerEvents="none">
+          {dressed.neck ? <Neckwear id={dressed.neck} f={{ ...fit, headTop: 0, headD: head * 0.96 }} /> : null}
+          {dressed.face ? <Glasses id={dressed.face} f={fit} /> : null}
+          {dressed.hat ? <Hat id={dressed.hat} f={fit} /> : null}
+        </View>
       ) : null}
       {gift ? (
         <Text style={[styles.part, { fontSize: Math.round(s * 0.22), top: -s * 0.08, right: s * 0.02 }]}>{gift}</Text>

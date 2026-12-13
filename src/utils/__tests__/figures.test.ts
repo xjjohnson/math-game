@@ -19,7 +19,7 @@ describe('bodies in Community match the buddy home', () => {
     const p = makeProfile({ unlocks: ['buddy-pup'], outfits: { 'buddy-pup': { hat: 'crown' } } });
     const f = figureFor('🐶', p);
     expect(f.kind).toBe('animal');
-    if (f.kind === 'animal') expect(f.dressed.hat).toBe('👑');
+    if (f.kind === 'animal') expect(f.dressed.hat).toBe('crown');
     // A friend's pup (no profile) comes undressed.
     const theirs = figureFor('🐶');
     if (theirs.kind === 'animal') expect(theirs.dressed.hat).toBeUndefined();
