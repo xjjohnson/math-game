@@ -49,3 +49,12 @@ Add more ids to `DRAWINGS` bit by bit, most-seen first. The 3D printer and the 1
 clock, radio, apples, bread, cookies, cupcake, milk, hot cocoa, teddy bear, ball, rubber duck,
 blocks, books, backpack, balloon.
 Lolo the hidden axolotl (peek, tail, in-water and whole poses, moods, unlockable colours and crown) is drawn in `components/Axolotl.tsx`.
+
+## Buddy heads and accessories
+
+Buddies use their emoji face as the head, except the dinosaur and unicorn, whose emoji are a whole
+body / a cropped neck: those two heads are drawn in code (`components/DrawnHeads.tsx`) so each is one
+character. Hats, glasses and neckwear on buddies are the same drawn pieces people wear
+(`PersonAccessories.tsx`), anchored per head from `HEAD_FIT` (top, width and eye height as fractions
+of the head box). A new buddy whose face sits differently only needs a `HEAD_FIT` entry. Buddy
+`dressed` values are wearable ids, not emoji.

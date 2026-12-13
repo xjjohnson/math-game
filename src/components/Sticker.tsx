@@ -1,6 +1,7 @@
 import { Image, View, type ImageStyle, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Text } from '@/components/AppText';
+import { DRAWN_HEADS } from '@/components/DrawnHeads';
 import { PersonFigure } from '@/components/PersonFigure';
 import { artFor, PERSON_AVATARS, PERSON_STICKERS } from '@/constants/art';
 import { PEOPLE } from '@/constants/wardrobe';
@@ -26,6 +27,14 @@ export function Sticker({ value, size, style }: Props) {
         style={[{ width: side, height: side }, style as StyleProp<ImageStyle>]}
         accessibilityIgnoresInvertColors
       />
+    );
+  }
+  const Drawn = DRAWN_HEADS[value];
+  if (Drawn) {
+    return (
+      <View style={[{ width: side, height: side }, style]}>
+        <Drawn size={side} />
+      </View>
     );
   }
   const person = PERSON_AVATARS[value] ?? (PERSON_STICKERS[value] && PEOPLE[PERSON_STICKERS[value].buddyId]);
