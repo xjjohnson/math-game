@@ -20,7 +20,8 @@ import { BackyardSky, Birds, Lawn, NightSky, SunMoon } from '@/components/Backya
 import { Candle } from '@/components/Candle';
 import { BuddyFigure, type Dressed } from '@/components/BuddyFigure';
 import { PersonFigure, type PersonDressed } from '@/components/PersonFigure';
-import { Furniture } from '@/components/Furniture';
+import { BED_BLANKET, Furniture } from '@/components/Furniture';
+import { FocusContext, type Focus } from '@/components/Limb';
 import { FramedPicture } from '@/components/PaintingView';
 import { Lamp } from '@/components/Lamp';
 import { Bob, Drifting, Flicker, FloatUp, Glide, Lively, Poof, Tumble, TUMBLE_MS, Rumble, Spin, Swing, type BounceKind } from '@/components/Motion';
@@ -102,6 +103,7 @@ import { BlanketFort } from '@/components/BlanketFort';
 import { useDragOffset } from '@/hooks/useDragOffset';
 import { DragOffsets } from '@/utils/dragOffsets';
 import { APPLIANCE_SOUNDS, dropSound, hideoutSound, itemSound, openSound, voiceOf, voiceSound, type Feeling } from '@/constants/sounds';
+import { nextStroll, type Pose } from '@/utils/limbs';
 import { bump as buzz } from '@/utils/feedback';
 import { playSound } from '@/utils/soundEffects';
 import { FortInside, type FortEvent } from '@/components/FortInside';
@@ -201,6 +203,15 @@ const DOOR = '#C68B5E';
 const TAP_SLOP = 6;
 /** Holding a dragged thing this close to the side scrolls the home that way. */
 const EDGE = 40;
+/** Left alone this long, someone may wander a few steps or wave to a friend; then every so often. */
+const IDLE_MS = 6000;
+const IDLE_EVERY = 4200;
+/** An idle stroll takes this many times as long as walking somewhere. */
+const STROLL_SLOW = 3.4;
+/** How near food has to be carried to someone's mouth for it to open, in size units. */
+const MOUTH_NEAR = 0.24;
+/** How close two have to be to wave to each other, in size units. */
+const FRIEND_NEAR = 0.62;
 /** How fast the home scrolls while a piece is held at the side, in points per millisecond. */
 const EDGE_SPEED = 0.6;
 /** How long a tap's little picture floats over a thing. */
@@ -257,6 +268,13 @@ function drawnIn(list: Drawn[], rooms: RoomPlace[]): Drawn[] {
     }
   }
   return out;
+}
+/** Whether a wander still counts: they haven't been put somewhere else since. */
+function isStroll(spot: BuddySpot, stroll: { from: BuddySpot; x: number } | undefined): stroll is { from: BuddySpot; x: number } {
+  return !!stroll && !spot.on && stroll.from.x === spot.x && stroll.from.y === spot.y;
+}
+function strolledTo(spot: BuddySpot, stroll: { from: BuddySpot; x: number } | undefined): BuddySpot {
+  return isStroll(spot, stroll) ? { ...spot, x: stroll.x } : spot;
 }
 const DARK = 'rgba(16, 18, 52, 0.55)';
 /** Sizes of the rings in a pool of light, as shares of how far it reaches. */
@@ -326,6 +344,21 @@ export function BuddyRoom(props: Props) {
   const lastOutfits = useRef<Record<string, Outfit>>({});
   /** The last one-off animation for each piece, replayed when `n` changes. */
   const [bumps, setBumps] = useState<Record<string, { n: number; kind: BounceKind }>>({});
+  /** How many times each has waved, by piece key; a change waves once more. */
+  const [waves, setWaves] = useState<Record<string, number>>({});
+  /** Where those left alone have wandered to (`x`, from where they were put), by buddy id. Never saved: they're where you put them. */
+  const [strolls, setStrolls] = useState<Record<string, { from: BuddySpot; x: number }>>({});
+  /** Whoever food is being held up to: their mouth opens. */
+  const [hungry, setHungry] = useState<string | null>(null);
+  /** What's being carried, for everyone to look at. */
+  const focusX = useSharedValue(0);
+  const focusY = useSharedValue(0);
+  const focusOn = useSharedValue(0);
+  const focusFood = useSharedValue(0);
+  const focus: Focus = useMemo(() => ({ x: focusX, y: focusY, on: focusOn, food: focusFood }), [focusX, focusY, focusOn, focusFood]);
+  const focused = useRef(false);
+  const lastTouch = useRef(Date.now());
+  const idle = useRef<() => void>(() => {});
   /** Up in the tree house, looking around inside. */
   const [treeOpen, setTreeOpen] = useState(false);
   /** Buddies on their way down the slide, by piece key. */
@@ -394,6 +427,13 @@ export function BuddyRoom(props: Props) {
     [],
   );
 
+  // Left alone, they potter about: one at a time, so a slow tablet keeps up.
+  useEffect(() => {
+    if (!animate) return;
+    const timer = setInterval(() => idle.current(), IDLE_EVERY);
+    return () => clearInterval(timer);
+  }, [animate]);
+
   // Going to another room climbs back down.
   useEffect(() => {
     if (areas[area]?.look !== 'backyard') setTreeOpen(false);
@@ -404,8 +444,11 @@ export function BuddyRoom(props: Props) {
     seen.current = new Set(latestPieces.current.map((p) => p.key));
   });
 
-  const bump = (key: string, kind: BounceKind) =>
+  const waveHand = (key: string) => setWaves((w) => ({ ...w, [key]: (w[key] ?? 0) + 1 }));
+  const bump = (key: string, kind: BounceKind) => {
     setBumps((b) => ({ ...b, [key]: { n: (b[key]?.n ?? 0) + 1, kind } }));
+    if (kind === 'hop') waveHand(key);
+  };
 
   // Dress-up: something new pops on with a poof; what it replaced falls to the floor.
   useEffect(() => {
@@ -526,12 +569,12 @@ export function BuddyRoom(props: Props) {
       size
         ? layoutHome(
             room,
-            buddies.map((b) => ({ id: b.id, spot: b.spot, personHeight: b.person?.look.height })),
+            buddies.map((b) => ({ id: b.id, spot: strolledTo(b.spot, strolls[b.id]), personHeight: b.person?.look.height })),
             size,
             open,
           )
         : [],
-    [room, buddies, size, open],
+    [room, buddies, size, open, strolls],
   );
   const byKey = useMemo(() => new Map(pieces.map((p) => [p.key, p])), [pieces]);
   const buddyById = useMemo(() => new Map(buddies.map((b) => [b.id, b])), [buddies]);
@@ -540,6 +583,43 @@ export function BuddyRoom(props: Props) {
   if (!size) {
     return <View ref={frameRef} style={styles.frame} onLayout={onLayout} />;
   }
+
+  /** Someone awake and close enough to wave to. */
+  const friendOf = (p: Piece) =>
+    latestPieces.current.find(
+      (o) => o.buddyId && o.key !== p.key && o.pose !== 'lie' && o.builtIn !== TREE_SEAT && Math.abs(o.x - p.x) < size.unit * FRIEND_NEAR && Math.abs(o.y - p.y) < size.unit * 0.3,
+    );
+  const greet = (key: string) => {
+    const p = latestPieces.current.find((o) => o.key === key);
+    const friend = p && p.pose !== 'lie' && p.builtIn !== TREE_SEAT ? friendOf(p) : undefined;
+    if (!p || !friend) return;
+    waveHand(p.key);
+    popTimers.current.push(setTimeout(() => waveHand(friend.key), 350));
+  };
+
+  idle.current = () => {
+    if (tracks.current.size || Date.now() - lastTouch.current < IDLE_MS || tidying || treeOpen || props.fort) return;
+    // Only those standing on the floor where they were put, in view. Anyone on a seat, a bed or a swing stays there.
+    const left = scrollX.current;
+    const about = pieces.filter((p) => p.buddyId && !p.parent && !p.builtIn && !sliding.has(p.key) && p.x > left && p.x < left + view.width);
+    const p = about[Math.floor(Math.random() * about.length)];
+    const buddy = p?.buddyId ? buddyById.get(p.buddyId) : undefined;
+    if (!p || !buddy) return;
+    if (Math.random() < 0.3 && friendOf(p)) return greet(p.key);
+    const slot = Math.floor(buddy.spot.x);
+    const x = nextStroll(
+      {
+        x: p.x,
+        homeX: buddy.spot.x * size.areaWidth,
+        left: slot * size.areaWidth,
+        right: (slot + 1) * size.areaWidth,
+        others: pieces.filter((o) => o.buddyId && o.key !== p.key && Math.abs(o.y - p.y) < size.unit * 0.2).map((o) => o.x),
+        unit: size.unit,
+      },
+      Math.random,
+    );
+    if (x !== null) setStrolls((all) => ({ ...all, [buddy.id]: { from: buddy.spot, x: x / size.areaWidth } }));
+  };
 
   /** A buddy or person makes a noise in their own kind of voice. */
   const speakUp = (buddyId: string, feeling: Feeling) => playSound(voiceSound(voiceOf(buddyById.get(buddyId)?.person?.look), feeling));
@@ -751,7 +831,12 @@ export function BuddyRoom(props: Props) {
     stopSlide(piece.key);
     buzz('drop');
     playSound(piece.item ? dropSound(piece.item) : 'dropSoft');
-    if (piece.buddyId) return onPlaceBuddy(piece.buddyId, dropBuddy(pieces, piece, dx, dy, size));
+    if (piece.buddyId) {
+      onPlaceBuddy(piece.buddyId, dropBuddy(pieces, piece, dx, dy, size));
+      // Set down by a friend, they say hello.
+      popTimers.current.push(setTimeout(() => greet(piece.key), 650));
+      return;
+    }
     const t = piece.thing;
     const x = piece.x + dx;
     const y = piece.y + dy - piece.height / 2;
@@ -809,6 +894,13 @@ export function BuddyRoom(props: Props) {
   const nearX = (x: number) => near(Math.floor(x / size.areaWidth));
   const nearSpot = (f: FixtureSpot) => near(size.order.indexOf(f.area));
   const nearGadget = (g: Gadget) => near(size.order.indexOf(g.area));
+  /** Out for an idle wander, or held by someone who is: they go slowly, together. */
+  const strolling = (p: Piece): boolean => {
+    const who = p.buddyId ? buddyById.get(p.buddyId) : undefined;
+    if (who) return isStroll(who.spot, strolls[who.id]);
+    const holder = p.parent ? byKey.get(p.parent) : undefined;
+    return holder ? strolling(holder) : false;
+  };
   const { cupboards, appliances, gadgets, seats } = size.built;
   const lightPools = () => {
     const pools: { key: string; x: number; y: number; r: number }[] = [];
@@ -1017,6 +1109,33 @@ export function BuddyRoom(props: Props) {
     };
   }
 
+  /** Tells everyone where to look: at what the first finger is carrying. */
+  const watchCarried = () => {
+    const t = [...tracks.current.values()].find((o) => o.moved && o.piece);
+    if (!t?.piece) {
+      if (focused.current) {
+        focused.current = false;
+        focusOn.value = withTiming(0, { duration: 350 });
+      }
+      setHungry(null);
+      return;
+    }
+    const at = toHome(t.pageX, t.pageY);
+    focusX.value = at.x;
+    focusY.value = at.y;
+    const food = t.piece.thing ? canEat(t.piece.thing) : false;
+    if (!focused.current) {
+      focused.current = true;
+      focusFood.value = food ? 1 : 0;
+      focusOn.value = withTiming(1, { duration: 160 });
+    }
+    // A mouth is about two thirds of the way up a figure.
+    const near = food
+      ? latestPieces.current.find((p) => p.buddyId && p.pose !== 'lie' && !t.keys.has(p.key) && Math.hypot(at.x - p.x, at.y - (p.y - p.height * 0.62)) < size.unit * MOUTH_NEAR)
+      : undefined;
+    setHungry(near?.key ?? null);
+  };
+
   const showMoving = () => {
     const next: Record<string, { dx: number; dy: number }> = {};
     for (const t of tracks.current.values()) {
@@ -1025,6 +1144,7 @@ export function BuddyRoom(props: Props) {
       for (const key of t.keys) next[key] = { dx: at.x - t.startX, dy: at.y - t.startY };
     }
     offsets.set(next);
+    watchCarried();
     const sig = offsets.signature();
     setHeldSig((was) => (was === sig ? was : sig));
   };
@@ -1040,6 +1160,7 @@ export function BuddyRoom(props: Props) {
   };
 
   const startTouch = (id: number, pageX: number, pageY: number) => {
+    lastTouch.current = Date.now();
     if (tracks.current.has(id)) return;
     const piece = pieceUnder(pageX, pageY);
     // Another finger is carrying something: this one slides the home along under it.
@@ -1118,6 +1239,7 @@ export function BuddyRoom(props: Props) {
   };
 
   const endTouch = (id: number) => {
+    lastTouch.current = Date.now();
     const t = tracks.current.get(id);
     if (!t) return;
     tracks.current.delete(id);
@@ -1270,10 +1392,12 @@ export function BuddyRoom(props: Props) {
             tracks.current.clear();
             stopEdge();
             offsets.set({});
+            watchCarried();
             setHeldSig('');
             reportArea();
           }}
         >
+          <FocusContext.Provider value={focus}>
           {pieces.map((piece) => {
             if (props.printing && piece.key === props.printing.toyKey) return null;
             // Far rooms aren't drawn, but anything being carried is, wherever it goes.
@@ -1299,9 +1423,13 @@ export function BuddyRoom(props: Props) {
                 dark={inDark(piece.x)}
                 size={size}
                 offsets={offsets}
+                waves={waves[piece.key]}
+                hungry={hungry === piece.key}
+                strolling={strolling(piece)}
               />
             );
           })}
+          </FocusContext.Provider>
         </View>
 
         {areas.map((a, i) =>
@@ -1913,12 +2041,46 @@ function CupboardView({ cupboard: c, size, open, washing = false, hot = false, o
   );
 }
 
+/** The blanket of the bed someone lies in. */
+function blanketOf(piece: Piece): string {
+  if (piece.builtIn?.endsWith('bunkTop')) return '#7E57C2';
+  if (piece.builtIn?.endsWith('bunkBottom')) return '#26A69A';
+  return piece.builtIn ? '#EC407A' : BED_BLANKET;
+}
+
+/**
+ * Lays whoever is in a bed down along it, head on the pillow, with the blanket pulled up over them.
+ * Anyone else is drawn as they are. `person` is a person's height; animals have rounder heads.
+ */
+function InBed({ piece, lying, person, blanket, children }: { piece: Piece; lying: boolean; person: number | undefined; blanket: string; children: ReactNode }) {
+  if (!lying) return <>{children}</>;
+  const s = piece.height;
+  const long = s * (person ?? 1);
+  // Turned on its side about the middle of its box; then down, so the head rests on the mattress.
+  const down = s / 2 - long * (person ? 0.22 : 0.27) - (piece.sunk ?? 0);
+  const under = s * 0.05;
+  const W = long * (person ? 0.58 : 0.54);
+  const H = long * (person ? 0.48 : 0.58) + under;
+  const line = Math.max(2, s * 0.016);
+  const cover = `M${line},${H} L${line},${H * 0.3} Q${W * 0.02},${line} ${W * 0.2},${line} C${W * 0.5},${line} ${W * 0.7},${H * 0.16} ${W * 0.88},${H * 0.18} Q${W - line},${H * 0.22} ${W - line},${H * 0.5} L${W - line},${H} Z`;
+  const left = s / 2 + long / 2 + long * 0.06 - W;
+  return (
+    <>
+      <View style={[styles.fill, { transform: [{ translateX: -(s - long) / 2 }, { translateY: down }, { rotate: '-90deg' }] }]}>{children}</View>
+      <Svg width={W} height={H} style={{ position: 'absolute', left, top: s - H - (piece.sunk ?? 0) + under }}>
+        <Path d={cover} fill={blanket} stroke={OUTLINE} strokeWidth={line} strokeLinejoin="round" />
+        <Path d={`M${W * 0.2},${line} L${W * 0.2},${H}`} stroke={shade(blanket, 0.18)} strokeWidth={line} />
+      </Svg>
+    </>
+  );
+}
+
 /**
  * A buddy in the bathtub, on the toilet or in the ball pit: its bottom is hidden behind the front, with balls
  * (or bubbles, while the water runs) around it. Anything else is drawn as it is.
  */
-function Sunk({ piece, running, children }: { piece: Piece; running: boolean; children: ReactNode }) {
-  const sunk = piece.sunk ?? 0;
+function Sunk({ piece, running, off, children }: { piece: Piece; running: boolean; off: boolean; children: ReactNode }) {
+  const sunk = off ? 0 : (piece.sunk ?? 0);
   if (sunk <= 0) return <>{children}</>;
   const { width: w, height: h } = piece;
   const show = h - sunk;
@@ -1979,6 +2141,10 @@ interface PieceItemProps {
   dark: boolean;
   size: HomeSize;
   offsets: DragOffsets;
+  waves: number | undefined;
+  /** Food is held up to its mouth. */
+  hungry: boolean;
+  strolling: boolean;
 }
 
 /**
@@ -2003,17 +2169,24 @@ const PieceItem = memo(function PieceItem({
   dark,
   size,
   offsets,
+  waves,
+  hungry,
+  strolling,
 }: PieceItemProps) {
   const offset = useDragOffset(offsets, piece.key);
   // In a bed, a buddy naps, unless someone's bouncing on it.
-  const asleep = !!parent?.item?.sleep || (!!seat?.sleep && !seatOn);
+  const asleep = piece.pose === 'lie' && !seatOn;
   const tall = Math.round(piece.height);
+  const pose: Pose = !buddy ? 'stand' : offset ? 'hang' : asleep ? 'lie' : piece.pose === 'sit' ? 'sit' : 'stand';
+  const watching = useMemo(() => (buddy && !offset ? { x: piece.x, y: piece.y } : undefined), [buddy, offset, piece.x, piece.y]);
+  const mood: Mood | undefined = offset || hungry ? 'happy' : buddy?.mood;
   return (
       <PieceView
         key={piece.key}
         box={{ left: piece.x - piece.width / 2, top: piece.y - piece.height, width: piece.width, height: piece.height }}
         offset={offset}
         wobble={wobble}
+        slow={strolling ? STROLL_SLOW : 1}
         alive={!!piece.buddyId}
         label={buddy ? buddy.name : piece.thing && piece.item && isKitchenThing(piece.item.id) ? thingLabel(piece.thing) : piece.item?.name ?? 'Thing'}
       >
@@ -2038,7 +2211,8 @@ const PieceItem = memo(function PieceItem({
           />
         ) : null}
         <Ride piece={piece} seat={seat} on={seatOn} size={size} sliding={sliding}>
-        <Sunk piece={piece} running={seatOn}>
+        <InBed piece={piece} lying={pose === 'lie'} person={buddy?.person?.look.height} blanket={blanketOf(piece)}>
+        <Sunk piece={piece} running={seatOn} off={pose === 'lie'}>
           <PopIn skip={popSkip} damping={9} style={styles.fill}>
             <Lively
               height={tall}
@@ -2058,8 +2232,10 @@ const PieceItem = memo(function PieceItem({
                     gift={buddy.gift}
                     alive
                     asleep={asleep}
-                    mood={offset ? 'happy' : buddy.mood}
-                    wave={b?.kind === 'hop' ? b.n : undefined}
+                    pose={pose}
+                    watching={watching}
+                    mood={mood}
+                    wave={waves ?? 0}
                   />
                 ) : (
                   <BuddyFigure
@@ -2069,8 +2245,10 @@ const PieceItem = memo(function PieceItem({
                     belly={buddy.belly}
                     dressed={buddy.dressed}
                     gift={buddy.gift}
-                    wave={b?.kind === 'hop' ? b.n : undefined}
-                    mood={offset ? 'happy' : buddy.mood}
+                    pose={pose}
+                    watching={watching}
+                    wave={waves ?? 0}
+                    mood={mood}
                   />
                 )
               ) : piece.item?.id === PRINTER_ITEM ? (
@@ -2119,6 +2297,7 @@ const PieceItem = memo(function PieceItem({
             </Lively>
           </PopIn>
         </Sunk>
+        </InBed>
         </Ride>
         {piece.item?.ambient && !offset ? (
           <Drifting rise={piece.height * 0.5} style={styles.zzz}>
@@ -2131,8 +2310,8 @@ const PieceItem = memo(function PieceItem({
           </Drifting>
         ) : null}
         {buddy && asleep ? (
-          <Drifting rise={piece.height * 0.25} style={styles.zzz}>
-            <Text style={{ fontSize: Math.round(piece.height * 0.3) }}>💤</Text>
+          <Drifting rise={piece.height * 0.25} style={[styles.zzz, { top: piece.height * 0.1, left: piece.width * 0.15, right: undefined }]}>
+            <Text style={{ fontSize: Math.round(piece.height * 0.24) }}>💤</Text>
           </Drifting>
         ) : null}
       </PieceView>
@@ -2145,6 +2324,8 @@ interface PieceViewProps {
   /** How far it has been carried, while it or what it rests on is being dragged. */
   offset: { dx: number; dy: number } | null;
   wobble: boolean;
+  /** Walks this many times slower than usual. */
+  slow: number;
   /** A buddy or person: hangs from the finger while carried and walks to new spots. */
   alive: boolean;
   label: string;
@@ -2152,7 +2333,7 @@ interface PieceViewProps {
 }
 
 /** A buddy or thing in the home. Dragging is handled by the layer it sits in. */
-function PieceView({ box, offset, wobble, alive, label, children }: PieceViewProps) {
+function PieceView({ box, offset, wobble, slow, alive, label, children }: PieceViewProps) {
   // Carried, it follows the finger; let go, it falls (and squashes) or walks to where it ends up.
   return (
     <Glide
@@ -2160,6 +2341,7 @@ function PieceView({ box, offset, wobble, alive, label, children }: PieceViewPro
       top={box.top + (offset?.dy ?? 0)}
       instant={!!offset}
       walk={alive}
+      slow={slow}
       dangle={alive}
       land
       grow={offset ? 1.08 : 1}

@@ -1,16 +1,18 @@
-import { useId } from 'react';
-import { StyleSheet, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import { useContext, useId, type ReactNode } from 'react';
+import { StyleSheet, View, type ViewStyle } from 'react-native';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import Svg, { Circle, ClipPath, Defs, Ellipse, G, Rect } from 'react-native-svg';
 
 import { Text } from '@/components/AppText';
-import { useArmWave } from '@/components/Motion';
+import { useArm, useLook, type Watching } from '@/components/Limb';
+import { StepsContext } from '@/components/Motion';
 import { BARE_SHOES, shoeLook } from '@/components/PersonAccessories';
 import type { Mood } from '@/components/PersonFigure';
 import { PopIn } from '@/components/PopIn';
 import { Sticker } from '@/components/Sticker';
 import { MOOD_EMOJI } from '@/utils/wardrobe';
 import { INK, inkWidth, shade } from '@/constants/artStyle';
+import type { Pose } from '@/utils/limbs';
 
 /** What a buddy has on, ready to draw. */
 export interface Dressed {
@@ -37,12 +39,16 @@ interface Props {
   wave?: number;
   /** How it feels: anything but the everyday smile shows as a little face in a bubble by its head. */
   mood?: Mood;
+  /** Sitting sticks its feet out at you. */
+  pose?: Pose;
+  /** Where it stands in the room, to turn toward (and reach for) what a finger is carrying. */
+  watching?: Watching;
 }
 
 const SOCK_STRIPE = '#E57373';
 
 /** A buddy with a body: its face as the head, a round body with a soft belly, paw arms, feet and its clothes. */
-export function BuddyFigure({ value, size, fur, belly, dressed, gift, wave, mood = 'smile' }: Props) {
+export function BuddyFigure({ value, size, fur, belly, dressed, gift, wave, mood = 'smile', pose = 'stand', watching }: Props) {
   const shirt = dressed.shirt;
   const s = size;
   const line = inkWidth(s);
@@ -59,7 +65,12 @@ export function BuddyFigure({ value, size, fur, belly, dressed, gift, wave, mood
   const paw = armW * 1.25;
   const armBoxW = paw + line * 2;
   const armBoxH = armH + paw * 0.3;
-  const waving = useArmWave(wave, -20, armBoxH, -1);
+  const shoulder = { x: bodyW / 2 - armW * 0.3, y: armTop - s };
+  const armBends = {
+    left: useArm(-1, pose, undefined, watching, { x: -shoulder.x, y: shoulder.y }, s * 1.1),
+    right: useArm(1, pose, wave, watching, shoulder, s * 1.1),
+  };
+  const headTurn = useLook(watching, s - head / 2, s * 0.03, undefined, 7);
   const shoes = shoeLook(dressed.feet);
   const shod = shoes !== BARE_SHOES;
   // Boots come a little higher up the leg; everything else sits where the bare foot was.
@@ -74,7 +85,7 @@ export function BuddyFigure({ value, size, fur, belly, dressed, gift, wave, mood
     return (
       <Animated.View
         key={side}
-        style={[styles.part, { left, top: armTop, width: armBoxW, height: armBoxH }, side < 0 ? styles.backArm : waving]}
+        style={[styles.part, { left, top: armTop, width: armBoxW, height: armBoxH }, styles.arm, side < 0 ? armBends.left.upper : armBends.right.upper]}
       >
         <Svg width={armBoxW} height={armBoxH}>
           <Rect x={mid - armW / 2} y={line / 2} width={armW} height={handY} rx={armW / 2} fill={sleeve} stroke={INK} strokeWidth={line} />
@@ -89,6 +100,18 @@ export function BuddyFigure({ value, size, fur, belly, dressed, gift, wave, mood
   const bx = s / 2 - bodyW / 2;
   return (
     <View style={{ width: s, height: s }} accessibilityElementsHidden importantForAccessibility="no">
+      {/* Feet: bare fur, or shoes and socks drawn in their place so nothing pokes out. */}
+      {(pose === 'sit' ? [] : ([-1, 1] as const)).map((side) => {
+        const h = shod ? shoeH : footH;
+        return (
+          <Foot key={side} side={side} high={s * 0.07} style={{ left: s / 2 + side * s * 0.12 - footW / 2 - line / 2, top: s - h - line, width: footW + line, height: h + line }}>
+            <View style={[styles.shoe, { flex: 1, borderRadius: footH / 2, borderWidth: line, borderColor: INK, backgroundColor: shod ? shoes.color : fur }]}>
+              <View style={{ height: shoes.sock ? footH * 0.3 : 0, backgroundColor: SOCK_STRIPE }} />
+              <View style={{ height: shod && !shoes.sock ? Math.max(line, footH * 0.28) : 0, backgroundColor: shoes.sole }} />
+            </View>
+          </Foot>
+        );
+      })}
       {/* Arms behind the body; the right one waves. */}
       {[-1, 1].map(arm)}
       <Svg width={s} height={s} style={StyleSheet.absoluteFill}>
@@ -97,21 +120,6 @@ export function BuddyFigure({ value, size, fur, belly, dressed, gift, wave, mood
             <Ellipse cx={s / 2} cy={bodyTop + bodyH / 2} rx={bodyW / 2} ry={bodyH / 2} />
           </ClipPath>
         </Defs>
-        {/* Feet: bare fur, or shoes and socks drawn in their place so nothing pokes out. */}
-        {[-1, 1].map((side) => {
-          const fx = s / 2 + side * s * 0.12 - footW / 2;
-          const h = shod ? shoeH : footH;
-          const fy = s - h - line / 2;
-          return (
-            <G key={side}>
-              <Rect x={fx} y={fy} width={footW} height={h} rx={footH / 2} fill={shod ? shoes.color : fur} stroke={INK} strokeWidth={line} />
-              {shoes.sock ? <Rect x={fx + line / 2} y={fy + line / 2} width={footW - line} height={footH * 0.3} fill={SOCK_STRIPE} /> : null}
-              {shod && !shoes.sock ? (
-                <Rect x={fx + line} y={fy + h - Math.max(line, footH * 0.28) - line / 2} width={footW - line * 2} height={Math.max(line, footH * 0.28)} fill={shoes.sole} />
-              ) : null}
-            </G>
-          );
-        })}
         {/* Body, with a belly or a shirt, and the head's soft shadow at the top. */}
         <Ellipse cx={s / 2} cy={bodyTop + bodyH / 2} rx={bodyW / 2} ry={bodyH / 2} fill={fur} />
         <G clipPath={`url(#${clipId})`}>
@@ -128,11 +136,26 @@ export function BuddyFigure({ value, size, fur, belly, dressed, gift, wave, mood
         </G>
         <Ellipse cx={s / 2} cy={bodyTop + bodyH / 2} rx={bodyW / 2} ry={bodyH / 2} fill="none" stroke={INK} strokeWidth={line} />
       </Svg>
+      {/* Sitting down, its feet point at you: round soles with a pad. */}
+      {pose === 'sit'
+        ? [-1, 1].map((side) => (
+            <View
+              key={`sole${side}`}
+              style={[
+                styles.part,
+                styles.sole,
+                { left: s / 2 + side * s * 0.15 - s * 0.085, top: s * 0.85, width: s * 0.17, height: s * 0.17, borderRadius: s, borderWidth: line, backgroundColor: shod ? shoes.color : fur },
+              ]}
+            >
+              <View style={{ width: s * 0.075, height: s * 0.06, borderRadius: s, backgroundColor: shod ? shoes.sole : shade(fur, 0.12) }} />
+            </View>
+          ))
+        : null}
       {/* Head on top. */}
       {/* An emoji draws about 1.25 times its font size, so this fills the head's box without being cut off. */}
-      <View style={[styles.part, styles.head, { top: 0, left: (s - head) / 2, width: head, height: head }]}>
+      <Animated.View style={[styles.part, styles.head, { top: 0, left: (s - head) / 2, width: head, height: head }, headTurn]}>
         <Sticker value={value} size={Math.round(head * 0.8)} />
-      </View>
+      </Animated.View>
       {dressed.neck ? (
         <Text style={[styles.part, styles.center, { fontSize: Math.round(s * 0.17), top: head * 0.86, width: s }]}>
           {dressed.neck}
@@ -160,10 +183,19 @@ export function BuddyFigure({ value, size, fur, belly, dressed, gift, wave, mood
   );
 }
 
+/** A foot that lifts on its turn while its buddy walks. */
+function Foot({ side, high, style, children }: { side: -1 | 1; high: number; style: ViewStyle; children: ReactNode }) {
+  const steps = useContext(StepsContext)?.steps;
+  const step = useAnimatedStyle(() => ({ transform: [{ translateY: steps ? -Math.max(0, Math.sin(steps.value * Math.PI) * side) * high : 0 }] }));
+  return <Animated.View style={[styles.part, style, step]}>{children}</Animated.View>;
+}
+
 const styles = StyleSheet.create({
   part: { position: 'absolute' },
   feeling: { backgroundColor: '#FFFFFF', borderColor: INK, alignItems: 'center', justifyContent: 'center' },
-  backArm: { transformOrigin: 'top', transform: [{ rotate: '20deg' }] },
+  arm: { transformOrigin: 'top' },
+  shoe: { overflow: 'hidden', justifyContent: 'space-between' },
   center: { left: 0, textAlign: 'center' },
+  sole: { borderColor: INK, alignItems: 'center', justifyContent: 'center' },
   head: { alignItems: 'center', justifyContent: 'center', overflow: 'visible' },
 });

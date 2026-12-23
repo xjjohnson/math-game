@@ -2,6 +2,7 @@ import { APPLIANCES, BUILT_IN_SEATS, CUPBOARDS, findRoomItem, GADGETS, HOME_AREA
 import { makeProfile } from '@/test/fixtures';
 import type { HouseRoom, Profile, RoomThing } from '@/types';
 import { dropBuddy, dropThing, fixtureBox, gadgetBox, homeSize, layoutHome, pieceAt, ridersOf, seatLine, shelvesOf, slideTrip, surfaceLine, type Piece } from '@/utils/home';
+import { BUDDY_HIPS, PERSON_HIPS } from '@/utils/limbs';
 import { BUDDY_KEY, buddiesHome, buyRoomItem, FIXTURE_KEY, placeBuddy, placeThing, setBuddyHome, setPlaced } from '@/utils/room';
 
 const NOVEMBER = 10;
@@ -211,7 +212,8 @@ describe('dropping things', () => {
       const place = dropBuddy(pieces, buddy, dx, dy, size);
       expect(place.on).toBe(FIXTURE_KEY + seat.id);
       const sitting = piece(layout(placeBuddy(p, 'puppy', place)), `${BUDDY_KEY}puppy`);
-      expect(sitting.y).toBeCloseTo(line.y);
+      // On a swing their bottom is on the seat, so their feet hang below it.
+      expect(sitting.y).toBeCloseTo(line.y + (seat.pivot === undefined ? 0 : sitting.height * BUDDY_HIPS));
       expect(sitting.builtIn).toBe(seat.id);
       expect(sitting.sunk ?? 0).toBeCloseTo(line.y - line.rimY);
     }
@@ -354,5 +356,25 @@ describe('Thanksgiving', () => {
     expect(MONTH_NAMES[findRoomItem('turkey')!.month!]).toBe('November');
     expect(buyRoomItem(makeProfile({ coins: 50 }), 'turkey', 'k', 0, MARCH)).toEqual({ ok: false, reason: 'season' });
     expect(buyRoomItem(makeProfile({ coins: 50 }), 'turkey', 'k', 0, NOVEMBER).ok).toBe(true);
+  });
+});
+
+describe('sitting and lying down', () => {
+  const at = (things: Omit<RoomThing, 'placed'>[], who: { id: string; on: string; personHeight?: number }[]) =>
+    layoutHome({ ...withThings(things).room, buddies: {} }, who.map((b) => ({ id: b.id, personHeight: b.personHeight, spot: { x: things[0].x * ROOMS, y: 0.8, on: b.on } })), size, new Set());
+
+  it('puts hips on the seat with legs in front, above the floor', () => {
+    const pieces = at([{ key: 'c', itemId: 'couch', x: 0.02, y: 0.9 }], [{ id: 'dad', on: 'c', personHeight: 1 }]);
+    const couch = piece(pieces, 'c');
+    const dad = piece(pieces, `${BUDDY_KEY}dad`);
+    expect(dad.pose).toBe('sit');
+    expect(dad.y - dad.height * PERSON_HIPS).toBeCloseTo(couch.y - couch.height * 0.45);
+    expect(dad.y).toBeLessThan(couch.y);
+  });
+
+  it('lies the first one down and lets the next sit on the edge', () => {
+    const pieces = at([{ key: 'b', itemId: 'bed', x: 0.02, y: 0.9 }], [{ id: 'mom', on: 'b', personHeight: 1 }, { id: 'kid', on: 'b', personHeight: 0.8 }]);
+    expect(piece(pieces, `${BUDDY_KEY}mom`).pose).toBe('lie');
+    expect(piece(pieces, `${BUDDY_KEY}kid`).pose).toBe('sit');
   });
 });

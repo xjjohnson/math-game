@@ -220,7 +220,8 @@ Phases 1-6 deliver a complete single-player game before any native Bluetooth wor
 - [x] Working kitchen (update 2): food goes in three bites and leaves scraps or a dish, the oven, microwave and pan cook and burn, the tap and teapot fill cups, the bowl mixes any foods into 10 dishes, the dishwasher washes, and captions and the bottom tabs are out of the rooms (one toy box button)
 - [ ] Kid test after the kitchen. New rooms, buildings and shop items are on hold until it passes
 - [x] Parcels after finished rounds, waiting at the front door, up to three a day (update 3)
-- [ ] Living characters, one art style, one world (updates 4 to 6)
+- [x] Living characters: bending knees and elbows, looking, reaching, waving and wandering (update 4)
+- [ ] One art style, one world (updates 5 and 6)
 
 ### Answer input
 - [ ] Multiple choice buttons for younger kids, number pad for older, chosen per profile (Phase 3)

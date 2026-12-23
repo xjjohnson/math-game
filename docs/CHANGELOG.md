@@ -1,5 +1,15 @@
 # Change log
 
+## 2026-12-23 (Living characters)
+
+- **Knees and elbows bend.** People sit on couches, chairs and swings with their legs hanging down, and walk with real steps.
+- **Beds have blankets.** The first one in lies down under the covers with their head on the pillow; the next one sits on the edge. The bed from the shop is now a drawn one, and wider.
+- **Everyone looks at what you drag,** reaches for food when it comes near, and opens their mouth when it's close enough to eat.
+- **They wave at each other** when you set one down by a friend.
+- **Left alone, they wander a few steps.** One at a time, never while a finger is on the screen, and never off a seat, bed or swing you put them on.
+- With Animations off, they still sit and lie down but don't wander.
+- No new APK needed: this one arrives by itself.
+
 ## 2026-12-23 (Parcels)
 
 - **Finishing a round brings a parcel**, up to three a day for each player. It waits at the buddy home's front door until you open it, even on another day.

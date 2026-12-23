@@ -1,11 +1,12 @@
 import { useId } from 'react';
 import { StyleSheet, View, type ViewStyle } from 'react-native';
-import Animated, { useAnimatedStyle } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import Svg, { Circle, ClipPath, Defs, Ellipse, G, Path, Rect } from 'react-native-svg';
 
 import { Text } from '@/components/AppText';
-import { useArmWave, useBlink } from '@/components/Motion';
-import { BARE_SHOES, Glasses, Hat, Neckwear, shoeLook } from '@/components/PersonAccessories';
+import { Limb, useArm, useLeg, useLook, type Watching } from '@/components/Limb';
+import { useBlink } from '@/components/Motion';
+import { Glasses, Hat, Neckwear, shoeLook } from '@/components/PersonAccessories';
 import { BRIGHT, INK, inkWidth, shade, SHINE } from '@/constants/artStyle';
 import {
   HAIR_COLORS,
@@ -15,6 +16,7 @@ import {
   type PersonLook,
   type TopCut,
 } from '@/constants/wardrobe';
+import { LEG_POSES, type Pose } from '@/utils/limbs';
 
 /** A piece of clothing ready to draw. */
 export interface Cloth {
@@ -54,6 +56,10 @@ interface Props {
   mood?: Mood;
   /** Same as mood "happy": a big open grin, for being picked up and carried. */
   happy?: boolean;
+  /** Standing unless told otherwise: knees and elbows bend to sit, or dangle when carried. */
+  pose?: Pose;
+  /** Where they stand in the room, to look at (and reach for) what a finger is carrying. */
+  watching?: Watching;
 }
 
 const UNDERSHIRT = '#FAFAFA';
@@ -134,10 +140,10 @@ function flare(cx: number, y0: number, y1: number, w0: number, w1: number, r: nu
  * rosy cheeks, a small body, mitten hands and a soft darker shade under the chin. Hair is its
  * own piece, and every top and bottom can come off, leaving a plain undershirt and shorts.
  *
- * Drawn in layers so the parts that move can move: back (hair, legs, shoes), arms (one waves),
+ * Drawn in layers so the parts that move can move: hair, legs and arms that bend (components/Limb.tsx),
  * front (body, head, face), then eyes that blink, then hats, glasses and neckwear.
  */
-export function PersonFigure({ look, size, dressed, gift, alive = false, asleep = false, wave, mood, happy = false }: Props) {
+export function PersonFigure({ look, size, dressed, gift, alive = false, asleep = false, wave, mood, happy = false, pose = 'stand', watching }: Props) {
   const u = size * look.height;
   const b = measure(u);
   const { cx, line, headD, headCY, eyeY, torsoW, torsoTop, torsoH, armW, armH, armTop, legW, legTop, legH } = b;
@@ -145,7 +151,6 @@ export function PersonFigure({ look, size, dressed, gift, alive = false, asleep 
   const hair = HAIR_COLORS[look.hairColor] ?? HAIR_COLORS[0];
   const edge: ViewStyle = { borderWidth: line, borderColor: INK };
   const shoes = shoeLook(dressed.feet);
-  const shod = shoes !== BARE_SHOES;
   const fit = { u, cx, headD, headTop: b.headTop, eyeY, line, edge };
   const clipId = `pf${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const face: Mood = mood ?? (happy ? 'happy' : 'smile');
@@ -156,81 +161,111 @@ export function PersonFigure({ look, size, dressed, gift, alive = false, asleep 
   const sleeve = top ? (top.cut === 'tee' || !top.cut ? 0.42 : 0.85) : 0.42;
   const shirt = top?.color ?? UNDERSHIRT;
 
-  // Arms hang in boxes wide enough for the mitten; the box turns about its top to wave.
+  // Joints: legs turn at the hip and knee, arms at the shoulder and elbow.
   const mitten = armW * 1.5;
-  const armBoxW = mitten + line * 2;
-  const armBoxH = armH + mitten * 0.55;
   const lids = useBlink(alive, asleep, `${look.skin}${look.hair}${look.hairColor}`);
-  const blink = useAnimatedStyle(() => ({ transform: [{ scaleY: lids.value }] }));
-  const waving = useArmWave(wave, -12, armBoxH, -1);
-
-  // Where the top of the shoe sits; the bare leg stops here so no foot pokes out behind it.
-  const lift = u * 0.07 * shoes.tall * 10;
-  const shoeTop = u * 0.915 - lift + line;
-  const legX = (side: number) => cx + (side < 0 ? -legW - u * 0.008 : u * 0.008);
-
-  const legsCover = (side: number) => {
-    if (!legs || legs.cut === 'skirt') return null;
-    const share = legs.cut === 'shorts' ? 0.38 : legs.cut === 'tights' ? 0.97 : 1;
-    return (
-      <Rect x={legX(side)} y={legTop} width={legW} height={legH * share} rx={legW * 0.3} fill={legs.color} stroke={INK} strokeWidth={line} />
-    );
+  const gaze = useLook(asleep ? undefined : watching, u - eyeY, u * 0.016, lids);
+  const armX = torsoW / 2 + armW / 2 - u * 0.014;
+  const armY = armTop + armW / 2;
+  const reach = u * 1.15;
+  const arms = {
+    left: useArm(-1, pose, undefined, watching, { x: -armX, y: armY - u }, reach),
+    right: useArm(1, pose, wave, watching, { x: armX, y: armY - u }, reach),
   };
+  const legBends = { left: useLeg(-1, pose), right: useLeg(1, pose) };
+  const limbW = legW + line;
+  const thigh = legH * 0.45 * LEG_POSES[pose].thigh;
+  const shin = legH * 0.47;
+
+  const lift = u * 0.07 * shoes.tall * 10;
+  const legCover = legs && legs.cut !== 'skirt' ? { color: legs.color, to: legs.cut === 'shorts' ? thigh * 0.72 : legs.cut === 'tights' ? (thigh + shin) * 0.94 : thigh + shin * 2 } : null;
 
   const dressPath = flare(cx, u * 0.6, u * 0.78, torsoW * 0.5, torsoW * 0.68, u * 0.05);
   const skirtPath = flare(cx, u * 0.62, u * 0.75, torsoW * 0.5, torsoW * 0.64, u * 0.04);
   const torsoPath = roundRect(cx - torsoW / 2, torsoTop, torsoW, torsoH, u * 0.07, u * 0.07, u * 0.03, u * 0.03);
 
-  const arm = (side: number) => {
-    const armCX = side < 0 ? cx - torsoW / 2 - armW / 2 + u * 0.014 : cx + torsoW / 2 + armW / 2 - u * 0.014;
-    const mid = armBoxW / 2;
-    const handY = armH - mitten * 0.05;
+  const arm = (side: -1 | 1) => (
+    <Limb
+      key={`arm${side}`}
+      x={cx + side * armX}
+      y={armY}
+      upper={armH * 0.4}
+      lower={armH * 0.38}
+      width={armW + line}
+      line={line}
+      skin={skin}
+      cover={{ color: shirt, to: armH * sleeve - armW / 2 }}
+      bend={side < 0 ? arms.left : arms.right}
+    >
+      {/* Mitten hand: a round paw with a little thumb toward the body. */}
+      <View style={[styles.part, edge, { left: -side * mitten * 0.36 - mitten * 0.24, top: -mitten * 0.32, width: mitten * 0.48, height: mitten * 0.48, borderRadius: mitten, backgroundColor: skin }]} />
+      <View style={[styles.part, edge, { left: -mitten / 2, top: -mitten / 2, width: mitten, height: mitten, borderRadius: mitten, backgroundColor: skin }]} />
+    </Limb>
+  );
+
+  const leg = (side: -1 | 1) => {
+    const shoeW = u * 0.12 + line;
+    const shoeH = u * 0.07 + lift + line;
     return (
-      <Animated.View
-        key={`arm${side}`}
-        style={[styles.part, { left: armCX - armBoxW / 2, top: armTop, width: armBoxW, height: armBoxH }, side < 0 ? styles.backArm : waving]}
+      <Limb
+        key={`leg${side}`}
+        x={cx + side * (legW / 2 + u * 0.008)}
+        y={legTop + legW / 2 - u * 0.02}
+        upper={thigh}
+        lower={shin}
+        width={limbW}
+        line={line}
+        skin={skin}
+        cover={legCover}
+        bend={side < 0 ? legBends.left : legBends.right}
       >
-        <Svg width={armBoxW} height={armBoxH}>
-          <Rect x={mid - armW / 2} y={line / 2} width={armW} height={handY} rx={armW / 2} fill={skin} stroke={INK} strokeWidth={line} />
-          <Rect
-            x={mid - armW / 2 - line * 0.3}
-            y={line / 2}
-            width={armW + line * 0.6}
-            height={armH * sleeve}
-            rx={armW / 2}
-            fill={shirt}
-            stroke={INK}
-            strokeWidth={line}
-          />
-          {/* Mitten hand: a round paw with a little thumb toward the body. */}
-          <Circle cx={mid - side * mitten * 0.36} cy={handY - mitten * 0.08} r={mitten * 0.2} fill={skin} stroke={INK} strokeWidth={line} />
-          <Circle cx={mid} cy={handY} r={mitten / 2 - line / 2} fill={skin} stroke={INK} strokeWidth={line} />
-        </Svg>
-      </Animated.View>
+        {shoes.sock ? (
+          <View style={[styles.part, edge, { left: -limbW / 2 - u * 0.002, top: -u * 0.12, width: limbW + u * 0.004, height: u * 0.13, borderRadius: legW * 0.3, backgroundColor: shoes.sock }]} />
+        ) : null}
+        <View
+          style={[
+            styles.part,
+            styles.shoe,
+            edge,
+            {
+              left: -shoeW / 2 + side * u * 0.0145,
+              top: -u * 0.015 - lift,
+              width: shoeW,
+              height: shoeH,
+              backgroundColor: shoes.color,
+              borderTopLeftRadius: u * 0.05,
+              borderTopRightRadius: u * 0.05,
+              borderBottomLeftRadius: u * 0.02,
+              borderBottomRightRadius: u * 0.02,
+            },
+          ]}
+        >
+          <View style={{ height: u * 0.02, backgroundColor: shoes.sole }} />
+        </View>
+      </Limb>
     );
   };
 
   return (
     <View style={{ width: size, height: size }} accessibilityElementsHidden importantForAccessibility="no">
       <View style={[styles.inner, { width: u, height: u, left: (size - u) / 2 }]}>
-        {/* Back: hair that hangs behind the head, legs, what covers them, shoes. */}
+        {/* Back: hair that hangs behind the head, then legs and arms. */}
         <Svg width={u} height={u} style={StyleSheet.absoluteFill}>
           <HairBack look={look} color={hair} b={b} />
-          {[-1, 1].map((side) => (
-            <G key={`leg${side}`}>
-              <Rect
-                x={legX(side)}
-                y={legTop}
-                width={legW}
-                height={shod ? shoeTop - legTop : legH}
-                rx={legW * 0.3}
-                fill={skin}
-                stroke={INK}
-                strokeWidth={line}
-              />
-              {legsCover(side)}
-            </G>
-          ))}
+        </Svg>
+        {([-1, 1] as const).map(leg)}
+        {([-1, 1] as const).map(arm)}
+
+        {/* Front: the body (a dress, a top, or the undershirt), then the head and face. */}
+        <Svg width={u} height={u} style={StyleSheet.absoluteFill}>
+          <Defs>
+            <ClipPath id={`${clipId}t`}>
+              <Path d={torsoPath} />
+            </ClipPath>
+            <ClipPath id={`${clipId}d`}>
+              <Path d={dressPath} />
+            </ClipPath>
+          </Defs>
           {/* Underwear, hidden by anything worn over the hips. */}
           <Rect
             x={cx - torsoW * 0.47}
@@ -243,48 +278,6 @@ export function PersonFigure({ look, size, dressed, gift, alive = false, asleep 
             strokeWidth={line}
           />
           {legs?.cut === 'skirt' ? <Path d={skirtPath} fill={legs.color} stroke={INK} strokeWidth={line} strokeLinejoin="round" /> : null}
-          {[-1, 1].map((side) => {
-            const left = cx + (side < 0 ? -u * 0.125 : u * 0.005);
-            const shoeW = u * 0.12;
-            return (
-              <G key={`shoe${side}`}>
-                {shoes.sock ? (
-                  <Rect
-                    x={legX(side) - u * 0.004}
-                    y={u * 0.8}
-                    width={legW + u * 0.008}
-                    height={u * 0.13}
-                    rx={legW * 0.3}
-                    fill={shoes.sock}
-                    stroke={INK}
-                    strokeWidth={line}
-                  />
-                ) : null}
-                <Path
-                  d={roundRect(left, u * 0.915 - lift, shoeW, u * 0.07 + lift, u * 0.05, u * 0.05, u * 0.02, u * 0.02)}
-                  fill={shoes.color}
-                  stroke={INK}
-                  strokeWidth={line}
-                />
-                <Rect x={left + line} y={u * 0.963} width={shoeW - line * 2} height={u * 0.02} fill={shoes.sole} />
-              </G>
-            );
-          })}
-        </Svg>
-
-        {/* Arms behind the body; the right one waves. */}
-        {[-1, 1].map(arm)}
-
-        {/* Front: the body (a dress, a top, or the undershirt), then the head and face. */}
-        <Svg width={u} height={u} style={StyleSheet.absoluteFill}>
-          <Defs>
-            <ClipPath id={`${clipId}t`}>
-              <Path d={torsoPath} />
-            </ClipPath>
-            <ClipPath id={`${clipId}d`}>
-              <Path d={dressPath} />
-            </ClipPath>
-          </Defs>
           {dress && top ? (
             <G>
               <Path d={dressPath} fill={top.color} />
@@ -331,7 +324,7 @@ export function PersonFigure({ look, size, dressed, gift, alive = false, asleep 
           return (
             <Animated.View
               key={`eye${side}`}
-              style={[styles.part, styles.eye, { left: cx + side * headD * 0.17 - e / 2, top: eyeY - e / 2, width: e, height: e }, blink]}
+              style={[styles.part, styles.eye, { left: cx + side * headD * 0.17 - e / 2, top: eyeY - e / 2, width: e, height: e }, gaze]}
             >
               <View style={[styles.shine, { width: e * 0.36, height: e * 0.36, top: e * 0.14, right: e * 0.14 }]} />
             </Animated.View>
@@ -564,7 +557,7 @@ function PatternFill({ cloth, x, y, w, h, u }: { cloth: Cloth; x: number; y: num
 const styles = StyleSheet.create({
   inner: { position: 'absolute', bottom: 0 },
   part: { position: 'absolute' },
-  backArm: { transformOrigin: 'top', transform: [{ rotate: '12deg' }] },
+  shoe: { overflow: 'hidden', justifyContent: 'flex-end' },
   eye: { borderRadius: 999, backgroundColor: EYE },
   shine: { position: 'absolute', borderRadius: 999, backgroundColor: SHINE },
 });
