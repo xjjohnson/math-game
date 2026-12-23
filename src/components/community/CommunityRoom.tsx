@@ -23,7 +23,9 @@ import { ACCESSORIES, GLASSES } from '@/components/VisitPanel';
 import { townSession, useTownState, WAVE_MS } from '@/services/townSession';
 import { useActiveProfile } from '@/store/profiles';
 import { useSettings } from '@/store/settings';
-import { speakText } from '@/utils/feedback';
+import { bump, speakText } from '@/utils/feedback';
+import { playSound } from '@/utils/soundEffects';
+import { switchSound, voiceOf, voiceSound, type VoiceKind } from '@/constants/sounds';
 import {
   bake,
   madeRecipe,
@@ -234,6 +236,7 @@ export function CommunityRoom({ place, onDoor, onExit }: Props) {
     stopRide(id);
     const path = slidePath();
     let step = 0;
+    playSound('whoosh');
     rides.current[id] = setInterval(() => {
       const s = path[step++];
       putNow.current(id, s.x, s.y);
@@ -293,6 +296,7 @@ export function CommunityRoom({ place, onDoor, onExit }: Props) {
   }
   const flip = (name: string) => {
     if (!inside) return;
+    playSound(switchSound(name, !isOn(name)));
     move(switchPieceId(place, name), isOn(name) ? 0 : 1, 0);
   };
 
@@ -354,6 +358,7 @@ export function CommunityRoom({ place, onDoor, onExit }: Props) {
   useEffect(() => {
     if (!ovenOn || !baking) return;
     const timer = setTimeout(() => {
+      playSound('ding');
       for (const id of baking.split(',')) move(switchPieceId('bakery', bakedSwitch(id)), 1, 0);
     }, BAKE_MS);
     return () => clearTimeout(timer);
@@ -368,6 +373,7 @@ export function CommunityRoom({ place, onDoor, onExit }: Props) {
       const { spotsNow: now, bowlSpot: at, bowlMask: mask, bowlMixed: mixed } = latest.current;
       const recipe = bake(mask, mixed);
       if (!recipe) return;
+      playSound('ding');
       // The first free spot for it, or the first spot again when the counter is full.
       const free = Array.from({ length: MADE_SLOTS }, (_, i) => i).find((i) => unitToMade(now[switchPieceId('bakery', madeSwitch(i))]?.y ?? 0) === null) ?? 0;
       move(propPieceId('bakery', `made${free}`), at.x, Math.min(0.95, at.y + 0.001));
@@ -395,6 +401,7 @@ export function CommunityRoom({ place, onDoor, onExit }: Props) {
   const intoBowl = (prop: PropDef, s: Spot): boolean => prop.ingredient !== undefined && onBowl(s, latest.current.bowlSpot);
   const dropIngredient = (prop: PropDef, s: Spot) => {
     if (!intoBowl(prop, s)) return;
+    playSound('splash');
     move(bowlSwitch, maskToUnit(addToMask(latest.current.bowlMask, prop.ingredient as number)), 0);
   };
   /** An animal says something over its head for a moment, out loud too when sounds are on. */
@@ -410,11 +417,15 @@ export function CommunityRoom({ place, onDoor, onExit }: Props) {
   const fedAnimal = (prop: PropDef, s: Spot) => (prop.food ? latest.current.animalSpots.find((a) => onAnimal(s, a.spot, a.prop.scale)) : undefined);
   const dropFarm = (prop: PropDef, s: Spot) => {
     if (intoBasket(prop, s)) {
+      playSound('coin');
       move(basketSwitch, eggsToUnit(Math.min(EGG_BASKET_MAX, latest.current.eggCount + 1)), 0);
       return;
     }
     const fed = fedAnimal(prop, s);
-    if (fed) say(fed.key, 'Yum! ❤️');
+    if (fed) {
+      playSound('crunch');
+      say(fed.key, 'Yum! ❤️');
+    }
   };
 
   /** Tap the bowl to tip it out (on the mixer, tapping it starts the mixer); tap a finished treat to eat it. */
@@ -426,9 +437,22 @@ export function CommunityRoom({ place, onDoor, onExit }: Props) {
         say(propPieceId('farm', prop.id), n ? `${n} ${n === 1 ? 'egg' : 'eggs'}!` : 'Put eggs in me!');
         if (n) move(basketSwitch, 0, 0);
       };
-    if (prop.bowl) return () => (onMixer(latest.current.bowlSpot) ? flip('mixer') : move(bowlSwitch, 0, 0));
-    if (prop.made !== undefined) return () => move(switchPieceId('bakery', madeSwitch(prop.made as number)), 0, 0);
-    if (prop.book !== undefined) return () => setReading({ book: prop.book as number, cover: prop.emoji });
+    if (prop.bowl)
+      return () => {
+        if (onMixer(latest.current.bowlSpot)) return flip('mixer');
+        playSound('pour');
+        move(bowlSwitch, 0, 0);
+      };
+    if (prop.made !== undefined)
+      return () => {
+        playSound('crunch');
+        move(switchPieceId('bakery', madeSwitch(prop.made as number)), 0, 0);
+      };
+    if (prop.book !== undefined)
+      return () => {
+        playSound('rustle');
+        setReading({ book: prop.book as number, cover: prop.emoji });
+      };
     return undefined;
   };
 
@@ -507,6 +531,7 @@ export function CommunityRoom({ place, onDoor, onExit }: Props) {
         return {
           key: piece.key,
           enabled: piece.person.id === self,
+          voice: voiceOf(piece.figure.kind === 'person' ? piece.figure.look : undefined),
           spot: piece.spot,
           box: { left: x - token / 2, top: y - token - 44, width: token, height: token + 64 },
           fit: onFloor,
@@ -518,6 +543,7 @@ export function CommunityRoom({ place, onDoor, onExit }: Props) {
         return {
           key: piece.key,
           enabled: piece.person.id === self,
+          voice: voiceOf(piece.figure.kind === 'person' ? piece.figure.look : undefined),
           spot: piece.spot,
           // Hanging off the mixer, it is drawn under its hands instead of above its feet.
           box: onMixerHang(piece.spot)
@@ -535,6 +561,7 @@ export function CommunityRoom({ place, onDoor, onExit }: Props) {
       return {
         key: piece.key,
         enabled: true,
+        quiet: !!prop.says || !!prop.eggBasket || !!prop.bowl || prop.made !== undefined || prop.book !== undefined,
         spot: piece.spot,
         box: { left: x - box / 2, top: y - box + size * 0.1, width: box, height: box },
         fit: inRoom,
@@ -666,6 +693,10 @@ interface Grab {
   /** Called with the spot it was let go at (before landing), just before it's sent; after a drag, not a tap. */
   onDrop?: (s: Spot) => void;
   onTap?: () => void;
+  /** Someone with a voice: whose. */
+  voice?: VoiceKind;
+  /** Its tap already makes a noise. */
+  quiet?: boolean;
 }
 
 interface Track {
@@ -820,6 +851,11 @@ function useMultiTouch(args: TouchArgs) {
       t.pageX = touch.pageX;
       t.pageY = touch.pageY;
       if (!t.moved && Math.abs(t.pageX - t.startX) < TAP_SLOP && Math.abs(t.pageY - t.startY) < TAP_SLOP) continue;
+      if (!t.moved) {
+        bump('pickup');
+        playSound('pickup');
+        if (t.grab.voice) playSound(voiceSound(t.grab.voice, 'Gasp'));
+      }
       t.moved = true;
       changed = true;
     }
@@ -850,8 +886,13 @@ function useMultiTouch(args: TouchArgs) {
     tracks.current.delete(id);
     if (tracks.current.size === 0) stopEdge();
     if (t.grab) {
-      if (!t.moved) t.grab.onTap?.();
-      else {
+      if (!t.moved) {
+        // Animals speak for themselves, out loud.
+        if (!t.grab.quiet) playSound(t.grab.voice ? voiceSound(t.grab.voice, 'Giggle') : 'pop');
+        t.grab.onTap?.();
+      } else {
+        bump('drop');
+        playSound(t.grab.voice ? 'dropSoft' : 'drop');
         const held = spotOf(t);
         const final = t.grab.land ? t.grab.land(held) : held;
         t.grab.onDrop?.(held);

@@ -16,7 +16,7 @@ type ToggleKey = Exclude<keyof Settings, 'reduceMotion' | 'coinPayout'>;
 const TOGGLES: { key: ToggleKey; label: string }[] = [
   { key: 'sound', label: 'Sound effects' },
   { key: 'textToSpeech', label: 'Read problems aloud' },
-  { key: 'haptics', label: 'Vibrate on answers' },
+  { key: 'haptics', label: 'Vibration' },
   { key: 'dyslexiaFont', label: 'Dyslexia-friendly font' },
   { key: 'colorblindPalette', label: 'Colorblind-safe colors' },
 ];
@@ -50,7 +50,7 @@ export function SettingsScreen() {
         options={MOTION_OPTIONS}
       />
       <Text style={styles.note}>
-        Reading aloud uses the device voice. Vibration works on phones only. Sound effects are placeholder tones in the browser.
+        Reading aloud uses the device voice. Vibration works on phones only. Sound effects follow the media volume.
       </Text>
       <BigButton label="📡 Play nearby (test)" outline onPress={() => router.push('/permissions')} />
       <BigButton label="🔒 Parent area" color={colors.text} onPress={() => router.push('/parent')} />

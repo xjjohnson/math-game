@@ -43,7 +43,15 @@
       "expo-router",
       "expo-font",
       "./modules/math-nearby/app.plugin.js",
-      "expo-updates"
+      "expo-updates",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
+        }
+      ]
     ],
     "scheme": "mathgame",
     "extra": {

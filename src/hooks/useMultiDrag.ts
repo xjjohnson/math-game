@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { GestureResponderEvent, NativeScrollEvent, NativeSyntheticEvent, ScrollViewInstance } from 'react-native';
 
+import { bump } from '@/utils/feedback';
+import { playSound } from '@/utils/soundEffects';
+
 /**
  * Several fingers at once on a side-scrolling room: each finger carries its own buddy, and a
  * buddy held near the side of the screen scrolls the room that way. The room's own scroller is
@@ -147,6 +150,10 @@ export function useMultiDrag(args: Args) {
       t.pageX = touch.pageX;
       t.pageY = touch.pageY;
       if (!t.moved && Math.abs(t.pageX - t.startX) < TAP_SLOP && Math.abs(t.pageY - t.startY) < TAP_SLOP) continue;
+      if (!t.moved) {
+        bump('pickup');
+        playSound('pickup');
+      }
       t.moved = true;
       changed = true;
     }
@@ -175,6 +182,10 @@ export function useMultiDrag(args: Args) {
     const spot = spotOf(t);
     tracks.current.delete(id);
     if (tracks.current.size === 0) stopEdge();
+    if (t.moved) {
+      bump('drop');
+      playSound('dropSoft');
+    }
     latest.current.onLetGo(t.id, t.moved, t.moved ? spot : t.from);
     show(true);
   };

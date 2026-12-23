@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Text } from '@/components/AppText';
+import { playSound } from '@/utils/soundEffects';
 import { colors, fontSizes, radius, spacing, TAP_TARGET } from '@/constants/theme';
 
 interface Props {
@@ -38,7 +39,10 @@ export function BigButton({
   const border = disabled ? colors.disabled : outline ? color : colors.border;
   return (
     <Pressable
-      onPress={onPress}
+      onPress={() => {
+        playSound('pop');
+        onPress();
+      }}
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={label}

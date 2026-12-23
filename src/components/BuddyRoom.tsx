@@ -78,6 +78,9 @@ import { parsePrintId, PRINTER_ITEM, type FilamentId, type PrintToyId } from '@/
 import { BlanketFort } from '@/components/BlanketFort';
 import { useDragOffset } from '@/hooks/useDragOffset';
 import { DragOffsets } from '@/utils/dragOffsets';
+import { APPLIANCE_SOUNDS, dropSound, hideoutSound, itemSound, openSound, voiceOf, voiceSound, type Feeling } from '@/constants/sounds';
+import { bump as buzz } from '@/utils/feedback';
+import { playSound } from '@/utils/soundEffects';
 import { FortInside, type FortEvent } from '@/components/FortInside';
 import { FORT_ITEM, parseFortId, type BlanketId, type FortExtra, type FortExtraId } from '@/constants/fort';
 
@@ -366,8 +369,11 @@ export function BuddyRoom(props: Props) {
       const before = lastOutfits.current[b.id];
       lastOutfits.current[b.id] = b.outfit;
       const piece = latestPieces.current.find((p) => p.buddyId === b.id);
-      if (!before || !piece || !animate) continue;
+      if (!before || !piece) continue;
       const { on, off } = outfitChange(before, b.outfit);
+      if (on.length) playSound('poof');
+      else if (off.length) playSound('zip');
+      if (!animate) continue;
       on.forEach((w) => fx.push({ id: ++popId.current, kind: 'poof', key: piece.key, slot: w.slot }));
       off.forEach((w, i) =>
         fx.push({ id: ++popId.current, kind: 'drop', key: piece.key, slot: w.slot, emoji: findWearable(w.id)?.emoji ?? '👕', side: i % 2 ? -1 : 1 }),
@@ -457,6 +463,7 @@ export function BuddyRoom(props: Props) {
       else next.delete(id);
       return next;
     });
+    playSound(openSound(name, now));
     onToggle?.(name, now);
   };
 
@@ -481,13 +488,25 @@ export function BuddyRoom(props: Props) {
     return <View ref={frameRef} style={styles.frame} onLayout={onLayout} />;
   }
 
+  /** A buddy or person makes a noise in their own kind of voice. */
+  const speakUp = (buddyId: string, feeling: Feeling) => playSound(voiceSound(voiceOf(buddyById.get(buddyId)?.person?.look), feeling));
+
+  /** Tapping someone inside the tree house or the fort. */
+  const tapInside = (buddyId: string) => {
+    speakUp(buddyId, 'Giggle');
+    onTapBuddy(buddyId);
+  };
+
   const tapPiece = (piece: Piece) => {
     if (piece.buddyId) {
       bump(piece.key, 'hop');
+      speakUp(piece.buddyId, 'Giggle');
       return onTapBuddy(piece.buddyId);
     }
     const item = piece.item;
+    if (tidying) playSound('poof');
     if (!tidying && item) {
+      playSound(itemSound(item));
       if (!item.light) bump(piece.key, item.squishy ? 'squish' : 'wiggle');
       if (item.light) {
         setLit((set) => {
@@ -506,11 +525,14 @@ export function BuddyRoom(props: Props) {
   const dropPiece = (piece: Piece, dx: number, dy: number) => {
     // The landing squash plays when it touches down (PieceView), not when the finger lets go.
     stopSlide(piece.key);
+    buzz('drop');
+    playSound(piece.item ? dropSound(piece.item) : 'dropSoft');
     if (piece.buddyId) onPlaceBuddy(piece.buddyId, dropBuddy(pieces, piece, dx, dy, size));
     else onPlaceThing(piece.key, dropThing(pieces, piece, dx, dy, size, open));
   };
 
   const tapGadget = (g: Gadget) => {
+    playSound('click');
     const box = gadgetBox(g, size);
     let on = true;
     if (g.lightSwitch) {
@@ -582,12 +604,14 @@ export function BuddyRoom(props: Props) {
     setRun(c.id, on);
     if (washTimer.current) clearTimeout(washTimer.current);
     washTimer.current = null;
+    playSound(on ? 'whirr' : 'powerOff');
     if (on) {
       const box = fixtureBox(c, size);
       pop(box.left + box.width / 2, box.top, '🫧');
       washTimer.current = setTimeout(() => {
         washTimer.current = null;
         setRun(c.id, false);
+        playSound('ding');
         onWash?.(false, true);
       }, WASH_MS);
     }
@@ -611,6 +635,8 @@ export function BuddyRoom(props: Props) {
     if (!p.buddyId || sliding.has(p.key)) return;
     const id = p.buddyId;
     const trip = slideTrip(size);
+    playSound('whoosh');
+    speakUp(id, 'Giggle');
     const land = () => {
       slideTimers.current.delete(p.key);
       setSliding((set) => {
@@ -656,6 +682,8 @@ export function BuddyRoom(props: Props) {
   const tapAppliance = (a: Appliance) => {
     const riders = pieces.filter((p) => p.buddyId && p.builtIn && seats.find((s) => s.id === p.builtIn)?.appliance === a.id);
     const inside = riders.map((p) => p.buddyId as string);
+    // These have one sound each time; the rest have one for on and one for off.
+    if (a.kind === 'treeHouse' || a.kind === 'playScape' || a.kind === 'trampoline' || a.kind === 'chalkboard') playSound(APPLIANCE_SOUNDS[a.kind][0]);
     if (a.kind === 'treeHouse') {
       setTreeOpen(true);
       props.onTreeHouse?.({ kind: 'open' }, inside);
@@ -687,6 +715,7 @@ export function BuddyRoom(props: Props) {
     }
     const on = !running.has(a.id);
     setRun(a.id, on);
+    playSound(APPLIANCE_SOUNDS[a.kind][on ? 0 : 1]);
     const box = fixtureBox(a, size);
     // Putting the lid down flushes.
     if (a.kind === 'toilet' && !on) pop(box.left + box.width / 2, box.top + box.height * 0.4, '💦');
@@ -790,6 +819,9 @@ export function BuddyRoom(props: Props) {
         const at = toHome(touch.pageX, touch.pageY);
         if (Math.abs(at.x - t.startX) < TAP_SLOP && Math.abs(at.y - t.startY) < TAP_SLOP) continue;
         t.moved = true;
+        buzz('pickup');
+        playSound('pickup');
+        if (t.piece.buddyId) speakUp(t.piece.buddyId, 'Gasp');
       }
       changed = true;
     }
@@ -889,6 +921,7 @@ export function BuddyRoom(props: Props) {
             onPress={() => {
               const tap = fixtureBox(d.spot, size);
               pop(tap.left + tap.width / 2, tap.top, '💧');
+              playSound('pour');
             }}
             accessibilityRole="button"
             accessibilityLabel="Kitchen tap"
@@ -1024,6 +1057,7 @@ export function BuddyRoom(props: Props) {
                     else next.add(a.id);
                     return next;
                   });
+                  playSound('twinkle');
                   props.onNight?.(!night);
                 }}
               />
@@ -1100,10 +1134,12 @@ export function BuddyRoom(props: Props) {
           buddies={fortRiders.flatMap((p) => buddyById.get(p.buddyId as string) ?? [])}
           extras={props.fort.extras}
           next={props.fort.next}
-          onTapBuddy={onTapBuddy}
+          onTapBuddy={tapInside}
           onBlanket={(b) => props.onFortBlanket?.(openFort.key, b)}
           onClose={() => props.onCloseFort?.()}
           onEvent={(e) => {
+            const sound = hideoutSound(e);
+            if (sound) playSound(sound);
             if (e.kind === 'callIn') callIn(openFort);
             props.onFort?.(e, fortRiders.map((p) => p.buddyId as string));
           }}
@@ -1115,9 +1151,11 @@ export function BuddyRoom(props: Props) {
           height={view.height}
           buddies={pieces.filter((p) => p.builtIn === TREE_SEAT && p.buddyId).flatMap((p) => buddyById.get(p.buddyId as string) ?? [])}
           coinsReady={props.treeHouseCoins}
-          onTapBuddy={onTapBuddy}
+          onTapBuddy={tapInside}
           onClose={() => setTreeOpen(false)}
           onEvent={(e) => {
+            const sound = hideoutSound(e);
+            if (sound) playSound(sound);
             if (e.kind === 'callUp') callUp();
             props.onTreeHouse?.(e, pieces.filter((p) => p.builtIn === TREE_SEAT && p.buddyId).map((p) => p.buddyId as string));
           }}

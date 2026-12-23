@@ -2,7 +2,7 @@
 
 **Platform:** Android phones/tablets (Google Play) + optional PC via web build
 **Use:** Personal, sideloaded APK (no store release, no accounts, no analytics, no ads)
-**Status:** Phases 1-8 built, plus buddy home, community and kid-test features. The APK rebuilds on each merge to main.
+**Status:** Phases 1-8 built, plus buddy home, community and kid-test features. The APK rebuilds on each merge to main. **Next:** Toca Boca feel, updates 1 to 6 (see Build Phases).
 
 ---
 
@@ -30,7 +30,7 @@ Cross-platform interactive math learning game for kids (ages 5-15), React Native
 - Zustand + persist middleware on AsyncStorage (coins, stars, streaks, unlocks, high scores, profile stats, settings)
 - React Native Reanimated (card flips, answer pops, celebrations)
 - react-native-svg (chalkboard lines, School easel painting and coloring pages)
-- expo-audio (sound effects), expo-speech (text-to-speech), expo-haptics (Android)
+- expo-audio (sound effects; microphone and background playback off; files made by `scripts/make-sounds.mjs` in `assets/sounds`), expo-speech (text-to-speech), expo-haptics (Android)
 - expo-updates + EAS Update (over-the-air updates, Expo free plan, project `math-game` in team xjjohnsonxs-team)
 
 ---
@@ -142,6 +142,17 @@ Cross-platform interactive math learning game for kids (ages 5-15), React Native
 - Town cars: 100 stars (Number Ninja) gives every car a faster gear; the race car is fastest
 - Parent report: accuracy by operation (PIN area)
 
+- **Parcels (update 3, not built yet):** finished rounds deliver parcels, up to three a day. Coins and stars stay as they are.
+
+## Play feel standard
+
+Every room and everything in it follows these:
+
+- Every item has a sound and a visible result when it's touched
+- No captions in rooms
+- No emoji in scenes; everything is drawn
+- Math never interrupts free play
+
 ## Accessibility
 
 - Large typography, extra-large tap targets, high-contrast palette
@@ -149,7 +160,9 @@ Cross-platform interactive math learning game for kids (ages 5-15), React Native
 - Dyslexia-friendly font option
 - Colorblind-safe palette toggle
 - Reduce-motion toggle (also respects OS setting)
-- Haptics on correct/wrong (Android)
+- Haptics on correct/wrong, picking up and putting down (Android)
+- "Simple home" switch: keeps today's menu home when the street becomes the home screen (update 6, not built yet)
+- "Room tips" switch: shows the room captions again (update 2, not built yet)
 
 ---
 
@@ -165,6 +178,15 @@ Cross-platform interactive math learning game for kids (ages 5-15), React Native
 8. **Multiplayer:** transport interface + mock, NearbyTransport, Head-to-Head, Co-op Defense, pass-and-play
 9. **WebRTC transport for PC** (only if PC multiplayer is wanted)
 10. **Device testing and APK build**
+
+**Toca Boca feel** (approved 2026-12-22, built in this order):
+
+1. **Sound:** touching things in the home and town makes a sound; characters giggle, gasp and say yum. Needs one new APK
+2. **Working kitchen:** food is eaten in bites, things cook and burn, cups fill, dishes wash, any foods mix; captions leave the rooms. Eaten food is back in the fridge, free, next time the room opens
+3. **Parcels:** a parcel at the front door after a round, up to three a day
+4. **Living characters:** knees and elbows bend; they sit, lie, walk, look, reach and wave
+5. **One art style:** the emoji things in the home and town are drawn
+6. **One world:** the street is the home screen, with a backpack to carry things between places
 
 Phases 1-6 deliver a complete single-player game before any native Bluetooth work, so the riskiest part cannot block the rest.
 
@@ -192,6 +214,12 @@ Phases 1-6 deliver a complete single-player game before any native Bluetooth wor
 ---
 
 ## Todo List
+
+### Toca Boca feel
+- [x] Sound (update 1): 73 sounds made in code, a voice for each kind of character, small buzz on pick up and put down
+- [ ] Working kitchen (update 2)
+- [ ] Kid test after the kitchen. New rooms, buildings and shop items are on hold until it passes
+- [ ] Parcels, living characters, one art style, one world (updates 3 to 6)
 
 ### Answer input
 - [ ] Multiple choice buttons for younger kids, number pad for older, chosen per profile (Phase 3)
