@@ -13,6 +13,8 @@ import {
   type ScrollViewInstance,
 } from 'react-native';
 
+import Svg, { Circle, Path } from 'react-native-svg';
+
 import { Text } from '@/components/AppText';
 import { BackyardSky, Birds, Lawn, NightSky, SunMoon } from '@/components/Backyard';
 import { Candle } from '@/components/Candle';
@@ -46,7 +48,7 @@ import {
 } from '@/constants/room';
 import type { Mood } from '@/components/PersonFigure';
 import { findWearable, type PersonLook } from '@/constants/wardrobe';
-import type { BuddySpot, HouseRoom, Outfit, Room } from '@/types';
+import type { BuddySpot, HouseRoom, Outfit, Room, RoomThing } from '@/types';
 import { outfitChange, SLOT_HEIGHT, type OutfitSlot } from '@/utils/wardrobe';
 import {
   dropBuddy,
@@ -60,6 +62,7 @@ import {
   ridersOf,
   shelvesOf,
   slideTrip,
+  thingUnder,
   type Box,
   type HomeSize,
   type Piece,
@@ -73,6 +76,25 @@ import { HiddenLolo } from '@/components/AxolotlFind';
 import { colorOf, type HomeHideSpot } from '@/utils/axolotl';
 import { useActiveProfile } from '@/store/profiles';
 import { DrawnItem, hasDrawing } from '@/components/DrawnItem';
+import { FoodItem, isKitchenThing, Puffs } from '@/components/FoodItem';
+import {
+  BITES,
+  BOWL,
+  BOWL_MAX,
+  BURN_MS,
+  canCook,
+  canEat,
+  canMix,
+  COOK_MS,
+  drinkIn,
+  isCup,
+  isDish,
+  isScraps,
+  PAN,
+  TEAPOT,
+  thingLabel,
+  type KitchenAct,
+} from '@/utils/kitchen';
 import { PrintedToy, Printer3D, type PrintJob } from '@/components/Printer3D';
 import { parsePrintId, PRINTER_ITEM, type FilamentId, type PrintToyId } from '@/constants/printer';
 import { BlanketFort } from '@/components/BlanketFort';
@@ -124,6 +146,10 @@ interface Props {
   onPlaceBuddy: (buddyId: string, place: Placement) => void;
   onTapThing: (key: string) => void;
   onTapBuddy: (buddyId: string) => void;
+  /** Something was eaten, cooked, poured, mixed or washed: save it (utils/kitchen.ts). */
+  onKitchen: (act: KitchenAct) => void;
+  /** Someone took a bite or a sip; `thing` is how it was before, and `last` when that finished it. */
+  onEat?: (buddyId: string, thing: RoomThing, last: boolean) => void;
   /** A door was opened or shut: a cupboard's name, or "door" and "curtains". */
   onToggle?: (name: string, open: boolean) => void;
   /** A built-in thing was tapped; `on` is whether it is now switched on. */
@@ -177,6 +203,8 @@ const EDGE_SPEED = 0.6;
 const POP_MS = 1300;
 /** How long a washing machine runs. */
 const WASH_MS = 6000;
+/** How long the dishwasher runs. */
+const DISHES_MS = 4000;
 
 /** Built-ins that are only drawn, plus the front door and windows that open and shut. */
 interface Drawn {
@@ -189,7 +217,9 @@ const LIVING_WINDOW: Drawn[] = [{ id: 'livingCurtains', spot: { area: 'living', 
 const BED_WINDOW: Drawn[] = [{ id: 'bedCurtains', spot: { area: 'bedroom', left: 0.06, width: 0.3, bottom: 0.33, height: 0.3 }, night: true }];
 const WALL_SHELF: Drawn[] = [{ id: 'wallShelf', spot: { area: 'bedroom', left: 0.41, width: 0.19, bottom: 0.415, height: 0.025 } }];
 const COUNTER: Drawn[] = [{ id: 'counter', spot: { area: 'kitchen', left: 0.06, width: 0.54, bottom: 0, height: 0.26 } }];
-const TAP: Drawn[] = [{ id: 'tap', spot: { area: 'kitchen', left: 0.2, width: 0.03, bottom: 0.26, height: 0.06 } }];
+const TAP: Drawn[] = [{ id: 'tap', spot: { area: 'kitchen', left: 0.17, width: 0.09, bottom: 0.26, height: 0.13 } }];
+/** Where the water comes out, as a share of the tap's width. */
+const SPOUT = 0.78;
 const FRIDGE: Drawn[] = [{ id: 'fridgeBack', spot: { area: 'kitchen', left: 0.68, width: 0.24, bottom: 0, height: 0.58 } }];
 /** More windows, in the wider parts of each room; the bedroom's and bathroom's look out at night and day. */
 const MORE_WINDOWS: Drawn[] = [
@@ -256,7 +286,8 @@ interface Pop {
   id: number;
   x: number;
   y: number;
-  emoji: string;
+  /** A little picture, or a puff of smoke or steam. */
+  emoji: string | 'smoke' | 'steam';
 }
 
 /**
@@ -301,6 +332,13 @@ export function BuddyRoom(props: Props) {
   const drawn = useRef(false);
   const popId = useRef(0);
   const popTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  /** What's heating (the oven, microwave or a pan, by id), and its timers for cooked and burnt. */
+  const heats = useRef(new Map<string, ReturnType<typeof setTimeout>[]>());
+  const dishTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const latestRoom = useRef(room);
+  latestRoom.current = room;
+  const latestKitchen = useRef(props.onKitchen);
+  latestKitchen.current = props.onKitchen;
   const washTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scroll = useRef<ScrollViewInstance>(null);
   const frameRef = useRef<HostInstance>(null);
@@ -313,6 +351,8 @@ export function BuddyRoom(props: Props) {
   const edgeLast = useRef(0);
   const scrollX = useRef(0);
   const reported = useRef(area);
+  /** The home's width at the last draw. */
+  const lastWidth = useRef(0);
   /** The room in view right now, kept here so scrolling past a room doesn't redraw the whole screen; the screen is told once a finger lets go. */
   const [seenArea, setSeenArea] = useState(area);
   useEffect(() => setSeenArea(area), [area]);
@@ -344,6 +384,8 @@ export function BuddyRoom(props: Props) {
       if (washTimer.current) clearTimeout(washTimer.current);
       if (edgeFrame.current !== null) cancelAnimationFrame(edgeFrame.current);
       slideTimers.current.forEach(clearTimeout);
+      heats.current.forEach((list) => list.forEach(clearTimeout));
+      dishTimers.current.forEach(clearTimeout);
     },
     [],
   );
@@ -413,7 +455,14 @@ export function BuddyRoom(props: Props) {
       // A short hop slides there; a jump from the House map goes straight there.
       const to = areaScroll(area);
       scroll.current?.scrollTo({ x: to, animated: scrollX.current !== 0 && Math.abs(to - scrollX.current) <= size.areaWidth * 1.5 });
+    } else if (lastWidth.current && lastWidth.current !== size.width) {
+      // A drawer opened or shut and the home changed size: keep the same spot in the middle.
+      const middle = ((scrollX.current + view.width / 2) / lastWidth.current) * size.width;
+      const to = Math.min(size.width - view.width, Math.max(0, middle - view.width / 2));
+      scrollX.current = to;
+      scroll.current?.scrollTo({ x: to, animated: false });
     }
+    lastWidth.current = size.width;
     // Only when the area or the home's width changes; a drawer opening only changes its height.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [area, size?.width]);
@@ -497,6 +546,176 @@ export function BuddyRoom(props: Props) {
     onTapBuddy(buddyId);
   };
 
+  /** Food being heated by an oven, a microwave or a pan right now (and food on a pan in the oven). */
+  const heating = (id: string): RoomThing[] => {
+    const { things } = latestRoom.current;
+    const first = things.filter((t) => t.placed && (t.in === id || t.on === FIXTURE_KEY + id || t.on === id));
+    return [...first, ...things.filter((t) => t.placed && first.some((f) => f.key === t.on))].filter(canCook);
+  };
+
+  const stopHeat = (id: string) => {
+    heats.current.get(id)?.forEach(clearTimeout);
+    heats.current.delete(id);
+    setRun(id, false);
+  };
+
+  /** Heats what's in or on something: cooked after a while, and burnt if nobody turns it off. */
+  const startHeat = (id: string, at: () => { x: number; y: number } | null) => {
+    stopHeat(id);
+    setRun(id, true);
+    const puff = (kind: 'steam' | 'smoke') => {
+      const spot = at();
+      if (spot) pop(spot.x, spot.y, kind);
+    };
+    heats.current.set(id, [
+      setTimeout(() => {
+        const food = heating(id);
+        if (!food.length) return stopHeat(id);
+        food.forEach((t) => latestKitchen.current({ do: 'cook', key: t.key, to: 'cooked' }));
+        playSound('ding');
+        puff('steam');
+      }, COOK_MS),
+      setTimeout(() => {
+        heating(id).forEach((t) => latestKitchen.current({ do: 'cook', key: t.key, to: 'burnt' }));
+        playSound('fire');
+        puff('smoke');
+        stopHeat(id);
+      }, BURN_MS),
+    ]);
+  };
+
+  const overFixture = (f: FixtureSpot) => () => {
+    const box = fixtureBox(f, size);
+    return { x: box.left + box.width / 2, y: box.top };
+  };
+  const heatPan = (key: string) => {
+    playSound('sizzle');
+    startHeat(key, () => {
+      const pan = latestPieces.current.find((p) => p.key === key);
+      return pan ? { x: pan.x, y: pan.y - pan.height } : null;
+    });
+  };
+
+  const tapCupboard = (c: Cupboard) => {
+    // Opening a washing machine stops it. Shutting food in the oven bakes it; opening the oven lets it out.
+    if (c.kind === 'oven') {
+      if (!open.has(c.id)) stopHeat(c.id);
+      else if (heating(c.id).length) startHeat(c.id, overFixture(c));
+    } else if (running.has(c.id)) wash(c);
+    toggle(c.id, c.name);
+  };
+
+  /** Who is holding a thing, on its own or on a plate. */
+  const holderOf = (piece: Piece): string | null => {
+    let p: Piece | undefined = piece;
+    while (p?.parent) {
+      p = byKey.get(p.parent);
+      if (p?.buddyId) return p.buddyId;
+    }
+    return null;
+  };
+
+  /** Someone takes a bite (or a sip); the last one gets a "yum". */
+  const eat = (buddyId: string, t: RoomThing) => {
+    const last = (t.bites ?? 0) + 1 >= BITES;
+    playSound(isCup(t) || t.itemId === 'juice' ? 'sip' : 'crunch');
+    if (last && t.cook !== 'burnt') speakUp(buddyId, 'Yum');
+    bump(BUDDY_KEY + buddyId, 'pop');
+    props.onKitchen({ do: 'bite', key: t.key });
+    props.onEat?.(buddyId, t, last);
+  };
+
+  /** A tap on food, a cup or a dish. Returns false when it does nothing special. */
+  const tapKitchen = (piece: Piece): boolean => {
+    const t = piece.thing;
+    if (!t) return false;
+    // Behind the glass of the microwave or dishwasher: the tap is for that.
+    const machine = appliances.find((a) => FIXTURE_KEY + a.id === t.on);
+    if (machine) {
+      tapAppliance(machine);
+      return true;
+    }
+    // Food fills the oven's one shelf, so tapping it shuts the door.
+    const oven = cupboards.find((c) => c.kind === 'oven' && c.id === t.in);
+    if (oven) {
+      tapCupboard(oven);
+      return true;
+    }
+    const pan = t.itemId === PAN ? t : latestRoom.current.things.find((o) => o.key === t.on && o.itemId === PAN);
+    if (pan && heating(pan.key).length) {
+      if (running.has(pan.key)) {
+        stopHeat(pan.key);
+        playSound('click');
+      } else heatPan(pan.key);
+      return true;
+    }
+    if (isScraps(t)) {
+      playSound('rustle');
+      props.onKitchen({ do: 'clear', key: t.key });
+      return true;
+    }
+    if (t.itemId === BOWL && (t.mix?.length ?? 0) > 1) {
+      playSound('squish');
+      bump(piece.key, 'squish');
+      pop(piece.x, piece.y - piece.height, '✨');
+      props.onKitchen({ do: 'stir', key: t.key });
+      return true;
+    }
+    // A cup covers the tap it stands under, so tapping either one runs it.
+    if (isCup(t) && t.on?.startsWith(FIXTURE_KEY) && underTap(piece.x, piece.y - piece.height / 2)) {
+      runTap(t);
+      return true;
+    }
+    const eater = holderOf(piece);
+    if (eater && canEat(t)) {
+      eat(eater, t);
+      return true;
+    }
+    return false;
+  };
+
+  /** Food, a cup or the teapot let go over something that uses it. Returns true when it was poured or mixed in. */
+  const pourOrMix = (piece: Piece, x: number, y: number): boolean => {
+    const t = piece.thing;
+    if (!t) return false;
+    const over = (want: (o: RoomThing) => boolean) => thingUnder(pieces, x, y, piece.key, size.unit * 0.03, want);
+    const drink = t.itemId === TEAPOT ? 'tea' : drinkIn(t);
+    if (canMix(t)) {
+      const bowl = over((o) => o.itemId === BOWL && !o.dish && (o.mix?.length ?? 0) < BOWL_MAX);
+      if (bowl) {
+        playSound(drink ? 'pour' : 'splash');
+        bump(bowl.key, 'squish');
+        props.onKitchen({ do: 'mix', key: t.key, bowl: bowl.key });
+        return true;
+      }
+    }
+    if (!drink) return false;
+    const cup = over((o) => isCup(o) && drinkIn(o) === null);
+    const plant = cup || t.itemId === TEAPOT ? null : over((o) => o.itemId === 'plant');
+    if (!cup && !plant) return false;
+    playSound('pour');
+    if (cup) props.onKitchen({ do: 'fill', key: cup.key, drink });
+    if (plant) {
+      bump(plant.key, 'hop');
+      pop(plant.x, plant.y - plant.height, '💧');
+    }
+    if (isCup(t)) props.onKitchen({ do: 'empty', key: t.key });
+    return true;
+  };
+
+  /** Around the kitchen tap, down to the counter: where cups fill. */
+  const underTap = (x: number, y: number) =>
+    drawnSpots.taps.find((d) => {
+      const box = fixtureBox(d.spot, size);
+      const slack = size.unit * 0.05;
+      return x > box.left - slack && x < box.left + box.width + slack && y > box.top - slack && y < box.top + box.height + slack;
+    });
+  /** Runs the tap over a cup: an empty one fills with water, a full one is tipped out. */
+  const runTap = (t: RoomThing) => {
+    playSound('pour');
+    props.onKitchen(drinkIn(t) ? { do: 'empty', key: t.key } : { do: 'fill', key: t.key, drink: 'water' });
+  };
+
   const tapPiece = (piece: Piece) => {
     if (piece.buddyId) {
       bump(piece.key, 'hop');
@@ -504,6 +723,7 @@ export function BuddyRoom(props: Props) {
       return onTapBuddy(piece.buddyId);
     }
     const item = piece.item;
+    if (!tidying && tapKitchen(piece)) return;
     if (tidying) playSound('poof');
     if (!tidying && item) {
       playSound(itemSound(item));
@@ -515,7 +735,7 @@ export function BuddyRoom(props: Props) {
           else next.add(piece.key);
           return next;
         });
-      } else {
+      } else if (!isKitchenThing(item.id)) {
         pop(piece.x, piece.y - piece.height, item.fx ?? (item.group === 'kitchen' ? '😋' : '✨'));
       }
     }
@@ -527,8 +747,28 @@ export function BuddyRoom(props: Props) {
     stopSlide(piece.key);
     buzz('drop');
     playSound(piece.item ? dropSound(piece.item) : 'dropSoft');
-    if (piece.buddyId) onPlaceBuddy(piece.buddyId, dropBuddy(pieces, piece, dx, dy, size));
-    else onPlaceThing(piece.key, dropThing(pieces, piece, dx, dy, size, open));
+    if (piece.buddyId) return onPlaceBuddy(piece.buddyId, dropBuddy(pieces, piece, dx, dy, size));
+    const t = piece.thing;
+    const x = piece.x + dx;
+    const y = piece.y + dy - piece.height / 2;
+    if (pourOrMix(piece, x, y)) return;
+    const place = dropThing(pieces, piece, dx, dy, size, open);
+    // Food lifted off a hot pan (or out of the microwave) stops cooking.
+    if (t?.on && running.has(t.on)) stopHeat(t.on);
+    const from = appliances.find((a) => a.kind === 'microwave' && FIXTURE_KEY + a.id === t?.on);
+    if (from && place.on !== t?.on && running.has(from.id)) stopHeat(from.id);
+    const tap = t && isCup(t) && place.on?.startsWith(FIXTURE_KEY) ? underTap(x, y) : undefined;
+    if (t && tap) {
+      // Right under the spout.
+      const box = fixtureBox(tap.spot, size);
+      onPlaceThing(piece.key, { ...place, x: (box.left + box.width * SPOUT) / size.areaWidth });
+      return runTap(t);
+    }
+    onPlaceThing(piece.key, place);
+    if (!t || place.in) return;
+    // Handed food, they try it straight away.
+    if (place.on?.startsWith(BUDDY_KEY) && place.on !== t.on && canEat(t)) return eat(place.on.slice(BUDDY_KEY.length), t);
+    if (place.on && place.on !== t.on && canCook(t) && byKey.get(place.on)?.item?.id === PAN) heatPan(place.on);
   };
 
   const tapGadget = (g: Gadget) => {
@@ -714,7 +954,31 @@ export function BuddyRoom(props: Props) {
       return;
     }
     const on = !running.has(a.id);
-    setRun(a.id, on);
+    if (a.kind === 'microwave' && on && heating(a.id).length) startHeat(a.id, overFixture(a));
+    else if (a.kind === 'microwave') {
+      stopHeat(a.id);
+      setRun(a.id, on);
+    } else setRun(a.id, on);
+    if (a.kind === 'dishwasher') {
+      const timer = dishTimers.current.get(a.id);
+      if (timer) clearTimeout(timer);
+      dishTimers.current.delete(a.id);
+      if (on) {
+        dishTimers.current.set(
+          a.id,
+          setTimeout(() => {
+            dishTimers.current.delete(a.id);
+            setRun(a.id, false);
+            playSound('ding');
+            const box = fixtureBox(a, size);
+            const keys = latestRoom.current.things.filter((t) => t.on === FIXTURE_KEY + a.id && isDish(t)).map((t) => t.key);
+            if (!keys.length) return;
+            pop(box.left + box.width / 2, box.top, '✨');
+            latestKitchen.current({ do: 'wash', keys });
+          }, DISHES_MS),
+        );
+      }
+    }
     playSound(APPLIANCE_SOUNDS[a.kind][on ? 0 : 1]);
     const box = fixtureBox(a, size);
     // Putting the lid down flushes.
@@ -920,13 +1184,19 @@ export function BuddyRoom(props: Props) {
             key={d.id}
             onPress={() => {
               const tap = fixtureBox(d.spot, size);
-              pop(tap.left + tap.width / 2, tap.top, '💧');
-              playSound('pour');
+              pop(tap.left + tap.width * SPOUT, tap.top + tap.height * 0.6, '💧');
+              // A cup standing under it gets filled (or tipped out).
+              const cup = pieces.find((p) => p.thing && isCup(p.thing) && p.thing.on?.startsWith(FIXTURE_KEY) && underTap(p.x, p.y - p.height / 2));
+              if (cup?.thing) runTap(cup.thing);
+              else playSound('pour');
             }}
+            hitSlop={12}
             accessibilityRole="button"
             accessibilityLabel="Kitchen tap"
-            style={[styles.tap, boxStyle(fixtureBox(d.spot, size))]}
-          />
+            style={[styles.gadget, boxStyle(fixtureBox(d.spot, size))]}
+          >
+            <Faucet {...fixtureBox(d.spot, size)} />
+          </Pressable>
         ))}
         {drawnSpots.fridges.filter((d) => nearSpot(d.spot)).map((d) => (
           <View key={d.id} style={[styles.fridge, boxStyle(fixtureBox(d.spot, size))]} />
@@ -950,12 +1220,9 @@ export function BuddyRoom(props: Props) {
             cupboard={c}
             size={size}
             open={open.has(c.id)}
-            washing={running.has(c.id)}
-            onPress={() => {
-              // Opening a washing machine stops it.
-              if (running.has(c.id)) wash(c);
-              toggle(c.id, c.name);
-            }}
+            washing={c.kind === 'washer' && running.has(c.id)}
+            hot={c.kind === 'oven' && running.has(c.id)}
+            onPress={() => tapCupboard(c)}
             onWash={() => wash(c)}
           />
         ))}
@@ -1013,6 +1280,7 @@ export function BuddyRoom(props: Props) {
                 seatOn={seat ? running.has(seat.appliance) : false}
                 bump={bumps[piece.key]}
                 lit={lit.has(piece.key)}
+                hot={running.has(piece.key)}
                 sliding={sliding.has(piece.key)}
                 popSkip={!drawn.current || !!seen.current?.has(piece.key)}
                 wobble={tidying && !piece.buddyId}
@@ -1122,7 +1390,11 @@ export function BuddyRoom(props: Props) {
             duration={POP_MS}
             style={[styles.pop, { left: p.x - size.unit * 0.06, top: p.y - size.unit * 0.13 }]}
           >
-            <Text style={{ fontSize: Math.round(size.unit * 0.09) }}>{p.emoji}</Text>
+            {p.emoji === 'smoke' || p.emoji === 'steam' ? (
+              <Puffs size={Math.round(size.unit * 0.13)} burnt={p.emoji === 'smoke'} />
+            ) : (
+              <Text style={{ fontSize: Math.round(size.unit * 0.09) }}>{p.emoji}</Text>
+            )}
           </FloatUp>
         ))}
       </ScrollView>
@@ -1470,6 +1742,8 @@ interface CupboardViewProps {
   open: boolean;
   /** A washing machine that is running. */
   washing?: boolean;
+  /** An oven with food baking in it. */
+  hot?: boolean;
   onPress: () => void;
   /** Starts or stops a washing machine, from its buttons. */
   onWash?: () => void;
@@ -1507,7 +1781,7 @@ function SwungDoor({ c, box, side, color }: { c: Cupboard; box: Box; side: 'left
 }
 
 /** A built-in with a door: tap to open it onto its shelves, tap again to shut it. */
-function CupboardView({ cupboard: c, size, open, washing = false, onPress, onWash }: CupboardViewProps) {
+function CupboardView({ cupboard: c, size, open, washing = false, hot = false, onPress, onWash }: CupboardViewProps) {
   const box = fixtureBox(c, size);
   const { inner, band } = shelvesOf(c, size);
   const cold = c.kind === 'fridge' || c.kind === 'freezer' || c.kind === 'washer';
@@ -1580,7 +1854,7 @@ function CupboardView({ cupboard: c, size, open, washing = false, onPress, onWas
           <View style={styles.doors}>
             {Array.from({ length: c.doors }, (_, i) => (
               <View key={i} style={[styles.cupboardDoor, { backgroundColor: doorColor }, cold && styles.coldDoor]}>
-                {c.kind === 'oven' ? <View style={styles.ovenWindow} /> : null}
+                {c.kind === 'oven' ? <View style={[styles.ovenWindow, hot && styles.ovenHot]} /> : null}
                 <View style={[styles.handle, cold ? styles.coldHandle : i % 2 ? styles.handleLeft : styles.handleRight]} />
               </View>
             ))}
@@ -1668,6 +1942,8 @@ interface PieceItemProps {
   seatOn: boolean;
   bump: { n: number; kind: BounceKind } | undefined;
   lit: boolean;
+  /** A pan with something sizzling on it. */
+  hot: boolean;
   sliding: boolean;
   /** Skip the pop-in: it was already there before this draw. */
   popSkip: boolean;
@@ -1693,6 +1969,7 @@ const PieceItem = memo(function PieceItem({
   seatOn,
   bump: b,
   lit,
+  hot,
   sliding,
   popSkip,
   wobble,
@@ -1714,7 +1991,7 @@ const PieceItem = memo(function PieceItem({
         offset={offset}
         wobble={wobble}
         alive={!!piece.buddyId}
-        label={buddy ? buddy.name : piece.item?.name ?? 'Thing'}
+        label={buddy ? buddy.name : piece.thing && piece.item && isKitchenThing(piece.item.id) ? thingLabel(piece.thing) : piece.item?.name ?? 'Thing'}
       >
         {lit ? (
           <View
@@ -1802,6 +2079,8 @@ const PieceItem = memo(function PieceItem({
                 <Lamp width={piece.width} height={piece.height} lit={lit} />
               ) : piece.item?.candle ? (
                 <Candle width={piece.width} height={piece.height} wax={piece.item.candle} lit={lit} seed={piece.key} />
+              ) : piece.thing && piece.item && isKitchenThing(piece.item.id) ? (
+                <FoodItem thing={piece.thing} width={piece.width} height={piece.height} />
               ) : hasDrawing(piece.item?.id) && piece.item ? (
                 <DrawnItem id={piece.item.id} width={piece.width} height={piece.height} />
               ) : (
@@ -1820,6 +2099,11 @@ const PieceItem = memo(function PieceItem({
         {piece.item?.ambient && !offset ? (
           <Drifting rise={piece.height * 0.5} style={styles.zzz}>
             <Text style={{ fontSize: Math.round(piece.height * 0.32) }}>{piece.item.ambient}</Text>
+          </Drifting>
+        ) : null}
+        {hot || piece.thing?.cook === 'burnt' ? (
+          <Drifting rise={piece.height * 0.5} style={{ position: 'absolute', left: piece.width * 0.1, top: -piece.height * (hot ? 0.9 : 0.35) }}>
+            <Puffs size={Math.round(piece.width * 0.6)} burnt={!hot} />
           </Drifting>
         ) : null}
         {buddy && asleep ? (
@@ -1901,6 +2185,20 @@ function GadgetView({ gadget: g, box, look, on, onPress }: GadgetViewProps) {
         </View>
       )}
     </Pressable>
+  );
+}
+
+/** The kitchen tap: a tall bent pipe, high enough for a cup to stand under. */
+function Faucet({ width, height }: { width: number; height: number }) {
+  const pipe = 'M26,100 L26,34 Q26,10 52,10 Q78,10 78,36';
+  return (
+    <Svg width={width} height={height} viewBox="0 0 100 104" preserveAspectRatio="none">
+      <Path d={pipe} fill="none" stroke={OUTLINE} strokeWidth={22} strokeLinecap="butt" />
+      <Path d={pipe} fill="none" stroke="#A9BAC5" strokeWidth={14} strokeLinecap="butt" />
+      <Path d="M66,36 L90,36" stroke={OUTLINE} strokeWidth={6} strokeLinecap="round" />
+      <Circle cx={26} cy={70} r={11} fill="#EF5350" stroke={OUTLINE} strokeWidth={5} />
+      <Path d="M10,101 L42,101" stroke={OUTLINE} strokeWidth={6} strokeLinecap="round" />
+    </Svg>
   );
 }
 
@@ -2050,14 +2348,6 @@ const styles = StyleSheet.create({
   wallShelf: { position: 'absolute', backgroundColor: TRIM, borderWidth: 2, borderColor: OUTLINE },
   counter: { position: 'absolute', backgroundColor: TRIM, borderWidth: 3, borderColor: OUTLINE },
   counterTop: { height: 12, backgroundColor: '#8FA3B0', borderBottomWidth: 2, borderColor: OUTLINE },
-  tap: {
-    position: 'absolute',
-    borderTopLeftRadius: 10,
-    borderTopRightRadius: 10,
-    backgroundColor: '#8FA3B0',
-    borderWidth: 2,
-    borderColor: OUTLINE,
-  },
   fridge: {
     position: 'absolute',
     backgroundColor: '#F4F7F9',
@@ -2120,6 +2410,7 @@ const styles = StyleSheet.create({
   doorShelf: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 3, height: '22%', borderBottomWidth: 3, borderColor: '#B0BEC5' },
   bottle: { width: '26%', height: '80%', borderRadius: 3, borderWidth: 1.5, borderColor: OUTLINE },
   ovenWindow: { width: '70%', height: '45%', borderRadius: 3, backgroundColor: '#2B2F33' },
+  ovenHot: { backgroundColor: '#FF9142', borderWidth: 2, borderColor: '#FFD180' },
   inside: { position: 'absolute', borderWidth: 2, borderColor: OUTLINE },
   board: { position: 'absolute', left: 0, right: 0, height: 5, backgroundColor: TRIM },
   wire: { backgroundColor: '#B0BEC5', height: 3 },

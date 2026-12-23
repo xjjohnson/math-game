@@ -1,3 +1,4 @@
+import type { DishId } from '@/utils/kitchen';
 import type { AreaId } from '@/constants/room';
 import type { Mood } from '@/components/PersonFigure';
 import type { PersonLook } from '@/constants/wardrobe';
@@ -236,7 +237,19 @@ export interface RoomThing extends RoomSpot {
   /** The cupboard it is kept in, and which shelf (0 is the top one); x is then how far along the shelf. */
   in?: string;
   shelf?: number;
+  /** Kitchen things (utils/kitchen.ts): bites or sips taken; 3 is finished, 4 is cleared away until the next visit. */
+  bites?: number;
+  cook?: 'cooked' | 'burnt';
+  /** What a cup was filled with, when it isn't the drink it came with. */
+  drink?: Drink;
+  /** What is in the mixing bowl, and what stirring it made. */
+  mix?: string[];
+  dish?: DishId;
+  /** Used, and not washed yet. */
+  dirty?: boolean;
 }
+
+export type Drink = 'milk' | 'cocoa' | 'water' | 'tea';
 
 /** Indexes into WALL_COLORS and FLOOR_COLORS. */
 export interface AreaPaint {

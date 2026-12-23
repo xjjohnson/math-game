@@ -154,6 +154,8 @@ export interface RoomItem {
   /** Buddies on it go to sleep. */
   sleep?: boolean;
   /** Small things can stand on top, this far up its height. */
+  /** Small, but food sits on it at this height (a pan, a plate). */
+  holds?: number;
   top?: number;
   /** Tapping it turns its light on and off. */
   light?: boolean;
@@ -268,9 +270,9 @@ export const ROOM_ITEMS: RoomItem[] = [
   { id: 'vase', name: 'Vase', emoji: '🏺', price: 20, size: 0.14, group: 'living' },
   // Kitchen
   { id: 'bowl', name: 'Food bowl', emoji: '🥣', price: 10, size: 0.12, group: 'kitchen' },
-  { id: 'pan', name: 'Frying pan', emoji: '🍳', price: 15, size: 0.12, group: 'kitchen', fx: '🔥', says: 'cooks an egg' },
+  { id: 'pan', name: 'Frying pan', emoji: '🍳', price: 15, size: 0.12, group: 'kitchen', holds: 0.24, fx: '🔥', says: 'cooks an egg' },
   { id: 'teapot', name: 'Teapot', emoji: '🫖', price: 15, size: 0.12, group: 'kitchen', fx: '♨️', says: 'makes tea' },
-  { id: 'plate', name: 'Dinner plate', emoji: '🍽️', price: 15, size: 0.12, group: 'kitchen' },
+  { id: 'plate', name: 'Dinner plate', emoji: '🍽️', price: 15, size: 0.12, group: 'kitchen', holds: 0.14 },
   { id: 'bread', name: 'Bread', emoji: '🍞', price: 10, size: 0.1, group: 'kitchen' },
   { id: 'apples', name: 'Apples', emoji: '🍎', price: 10, size: 0.09, group: 'kitchen' },
   { id: 'pizza', name: 'Pizza', emoji: '🍕', price: 15, size: 0.1, group: 'kitchen' },
@@ -539,6 +541,12 @@ export const APPLIANCES: Appliance[] = [
   { id: 'bunkBed', name: 'bunk bed', kind: 'bunkBed', area: 'bedroom3', left: 0.1, width: 0.55, bottom: 0, height: 0.6 },
   { id: 'starLamp', name: 'star lamp', kind: 'starLamp', area: 'bedroom3', left: 0.82, width: 0.14, bottom: 0, height: 0.14 },
 ];
+
+/** Appliances small things go inside: where in the appliance's box, as shares of it, and how many fit. */
+export const NOOKS: Partial<Record<ApplianceKind, { left: number; top: number; width: number; height: number; fits: number }>> = {
+  microwave: { left: 0.07, top: 0.14, width: 0.62, height: 0.66, fits: 1 },
+  dishwasher: { left: 0.12, top: 0.2, width: 0.76, height: 0.36, fits: 4 },
+};
 
 /** How far up the tree house's floor is, and the rest of its shape, as shares of the tree's box height. */
 export const TREE_HOUSE = { roofTop: 0, wallTop: 0.12, sill: 0.34, floor: 0.5 } as const;

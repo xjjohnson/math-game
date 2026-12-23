@@ -11,7 +11,9 @@ import { seasonOf } from '@/constants/room';
 import { colors, radius, spacing } from '@/constants/theme';
 import { townSession, useTownState } from '@/services/townSession';
 import { useActiveProfile } from '@/store/profiles';
+import { useSettings } from '@/store/settings';
 import type { Profile, Room } from '@/types';
+import { kitchenAct } from '@/utils/kitchen';
 import { GUEST_ME, guestsOf } from '@/utils/homeVisit';
 import { BUDDY_KEY, moveInRoom } from '@/utils/room';
 
@@ -29,6 +31,7 @@ export function HomeVisitScreen() {
   const [area, setArea] = useState(0);
   const [line, setLine] = useState('');
   const [map, setMap] = useState(false);
+  const homeTips = useSettings((s) => s.homeTips);
 
   // You and the buddies you brought.
   const guests = useMemo(() => (me ? guestsOf(me, look.buddies, look.chosen) : []), [me, look.buddies, look.chosen]);
@@ -79,7 +82,8 @@ export function HomeVisitScreen() {
 
   const snap = home.snap;
   // Moves happen on a copy, through the same rules as your own home.
-  const pretend = { ...me, room, house: snap.house } as Profile;
+  const change = (move: (pretend: Profile) => Profile) =>
+    setRoom((now) => (now ? move({ ...me, room: now, house: snap.house } as Profile).room : now));
   const here = Math.min(area, snap.house.length - 1);
   const buddies = [...snap.buddies, ...guests].map((b) => ({ ...b, spot: room.buddies[b.id] ?? b.spot }));
 
@@ -95,8 +99,9 @@ export function HomeVisitScreen() {
         onAreaChange={setArea}
         season={seasonOf(new Date().getMonth())}
         tidying={false}
-        onPlaceThing={(key, place) => setRoom(moveInRoom(pretend, key, place).room)}
-        onPlaceBuddy={(id, place) => setRoom(moveInRoom(pretend, BUDDY_KEY + id, place).room)}
+        onPlaceThing={(key, place) => change((p) => moveInRoom(p, key, place))}
+        onPlaceBuddy={(id, place) => change((p) => moveInRoom(p, BUDDY_KEY + id, place))}
+        onKitchen={(act) => change((p) => kitchenAct(p, act))}
         onTapThing={() => undefined}
         onTapBuddy={(id) => {
           if (id === GUEST_ME) return setLine(`That's you, visiting ${snap.name}! Drag yourself anywhere, even onto a seat.`);
@@ -114,7 +119,7 @@ export function HomeVisitScreen() {
         <View style={styles.tag}>
           <Text style={styles.tagText} numberOfLines={1}>🏠 {snap.name}'s home</Text>
         </View>
-        {line ? (
+        {line && homeTips ? (
           <Pressable onPress={() => setLine('')} style={styles.bubble} accessibilityRole="button" accessibilityLabel={line}>
             <Text style={styles.bubbleText}>{line}</Text>
           </Pressable>

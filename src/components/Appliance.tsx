@@ -280,19 +280,16 @@ function Chalkboard({ w, h, step }: { w: number; h: number; step: number }) {
   );
 }
 
-/** A microwave: switched on, the light comes on and the snack goes round. */
+/** A microwave: food goes behind the glass (drawn by the home), and the light comes on while it runs. */
 function Microwave({ w, h, on }: Drawn) {
   const win = { left: w * 0.07, top: h * 0.14, width: w * 0.62, height: h * 0.66 };
-  const plate = win.width * 0.5;
+  const plate = win.width * 0.7;
   return (
     <>
       <View style={[styles.microBody, at(0, 0, w, h * 0.92)]} />
       <View style={[styles.microWindow, on && styles.microLit, { ...win, position: 'absolute' }]}>
-        <Spin active={on} style={at(win.width / 2 - plate / 2 - 3, win.height / 2 - plate / 2 - 3, plate, plate)}>
-          <View style={[styles.snack, { borderRadius: plate }]}>
-            <View style={styles.snackDot} />
-          </View>
-        </Spin>
+        {/* The glass plate food stands on. */}
+        <View style={[styles.snack, { borderRadius: plate }, at(win.width / 2 - plate / 2 - 3, win.height * 0.84, plate, win.height * 0.1)]} />
       </View>
       {[0.2, 0.45, 0.7].map((y) => (
         <View key={y} style={[styles.microButton, at(w * 0.77, h * y, w * 0.16, h * 0.12)]} />
@@ -591,8 +588,7 @@ const styles = StyleSheet.create({
   microBody: { backgroundColor: '#ECEFF1', borderWidth: 3, borderColor: OUTLINE, borderRadius: 8 },
   microWindow: { backgroundColor: '#37474F', borderWidth: 3, borderColor: OUTLINE, borderRadius: 4, overflow: 'hidden' },
   microLit: { backgroundColor: '#FFF59D' },
-  snack: { flex: 1, backgroundColor: '#FFFFFF', borderWidth: 2, borderColor: OUTLINE, alignItems: 'center', justifyContent: 'flex-start' },
-  snackDot: { width: '28%', height: '28%', marginTop: '8%', borderRadius: 99, backgroundColor: '#EF5350' },
+  snack: { backgroundColor: '#DCEFFB', borderWidth: 1.5, borderColor: OUTLINE },
   microButton: { backgroundColor: '#90A4AE', borderWidth: 2, borderColor: OUTLINE, borderRadius: 3 },
   dishBody: { backgroundColor: '#CFD8DC', borderWidth: 3, borderColor: OUTLINE, borderRadius: 6 },
   dishHandle: { backgroundColor: '#78909C', borderWidth: 2, borderColor: OUTLINE, borderRadius: 4 },

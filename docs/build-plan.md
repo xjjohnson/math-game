@@ -162,7 +162,7 @@ Every room and everything in it follows these:
 - Reduce-motion toggle (also respects OS setting)
 - Haptics on correct/wrong, picking up and putting down (Android)
 - "Simple home" switch: keeps today's menu home when the street becomes the home screen (update 6, not built yet)
-- "Room tips" switch: shows the room captions again (update 2, not built yet)
+- "Room tips" switch: shows the captions in the buddy home again. Off for everyone to start with
 
 ---
 
@@ -217,7 +217,7 @@ Phases 1-6 deliver a complete single-player game before any native Bluetooth wor
 
 ### Toca Boca feel
 - [x] Sound (update 1): 73 sounds made in code, a voice for each kind of character, small buzz on pick up and put down
-- [ ] Working kitchen (update 2)
+- [x] Working kitchen (update 2): food goes in three bites and leaves scraps or a dish, the oven, microwave and pan cook and burn, the tap and teapot fill cups, the bowl mixes any foods into 10 dishes, the dishwasher washes, and captions and the bottom tabs are out of the rooms (one toy box button)
 - [ ] Kid test after the kitchen. New rooms, buildings and shop items are on hold until it passes
 - [ ] Parcels, living characters, one art style, one world (updates 3 to 6)
 
@@ -302,7 +302,7 @@ Phases 1-6 deliver a complete single-player game before any native Bluetooth wor
 - [x] More buddies (bunny, panda, fox, penguin, octopus, unicorn) and a "My buddy" home: pet, treats, a fetch math game, hearts, levels 1-5 with a gift worn at each level
 - [x] Buddy room in a side-view dollhouse style: 20 things to buy with coins (furniture, toys, food bowl, decorations), drag to place, toy box to put away, free wall and floor colors
 - [x] Buddy home that scrolls left and right through a living room, kitchen and bedroom (each with its own free paint), several buddies home at once, 45 everyday things in shop shelves, and 10 Halloween things sold only in October (bought ones stay all year); drag a thing to the side to carry it to the next room
-- [x] Full-screen buddy home with tabs along the bottom (Care, Shop, Toy box, Buddies, Paint) that open drawers
+- [x] Full-screen buddy home with a toy box button that opens the drawers (Care, Dress up, Shop, Toys, Buddies, Paint)
 - [x] Things to play with in the home: kitchen cupboards, oven, fridge, freezer and a bedroom wardrobe open and shut, with shelves to keep small things on; front door and curtains open; lamps switch on; tapping things makes them do something
 - [x] Furniture to use: tables, coffee table, nightstand and dresser to set things on; couch, chair, stool, bench, beanbag and bed (naps) for buddies to sit on; buddies hold one small thing each
 - [x] 10 Thanksgiving things sold only in November (same rule as Halloween), with fall leaves outside

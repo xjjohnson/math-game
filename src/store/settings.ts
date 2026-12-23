@@ -16,7 +16,7 @@ export interface Settings {
   dyslexiaFont: boolean;
   colorblindPalette: boolean;
   coinPayout: CoinPayout;
-  /** The buddy's name and the tips along the top of the buddy's home. */
+  /** Words in the rooms: the buddy's name and what just happened, along the top of the buddy's home. */
   homeTips: boolean;
 }
 
@@ -28,7 +28,7 @@ export const DEFAULT_SETTINGS: Settings = {
   dyslexiaFont: false,
   colorblindPalette: false,
   coinPayout: 1,
-  homeTips: true,
+  homeTips: false,
 };
 
 interface SettingsState extends Settings {
@@ -47,12 +47,13 @@ export const useSettings = create<SettingsState>()(
     }),
     {
       name: 'math-game.settings',
-      version: 4,
+      version: 5,
       storage: persistStorage,
       // v4: the parent code is fixed (PARENT_CODE), so any PIN saved before is dropped.
       migrate: (persisted) => {
         const { parentPin: _oldPin, ...rest } = persisted as Partial<Settings> & { parentPin?: unknown };
-        return { ...DEFAULT_SETTINGS, ...rest };
+        // v5: rooms have no captions unless they're switched on again in Settings.
+        return { ...DEFAULT_SETTINGS, ...rest, homeTips: false };
       },
     },
   ),
