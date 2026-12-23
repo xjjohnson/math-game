@@ -37,6 +37,7 @@ import {
 } from '@/utils/roads';
 import { playSound } from '@/utils/soundEffects';
 import type { BuildingId } from '@/utils/town';
+import { isBuilding } from '@/utils/townStreet';
 import { isDoor, lotAt, parkedAt, START_STOP, TOWN_LOTS, type TownLot } from '@/utils/townLayout';
 
 /** Below this many points of finger movement a touch is a tap. */
@@ -412,7 +413,7 @@ export function DriveTown({ onDoor, onGetOut, wide = false }: Props) {
   /** Zoom in on the door, then go inside. */
   const enter = (lot: TownLot) => {
     if (entering.current || !isDoor(lot.kind)) return;
-    const go = () => (lot.kind === 'home' ? router.push('/buddy') : onDoor(lot.kind as BuildingId));
+    const go = () => (isBuilding(lot.kind) ? onDoor(lot.kind) : router.push(lot.kind === 'pool' ? '/pool' : '/buddy'));
     if (!animate) return go();
     entering.current = true;
     const before = camNow();

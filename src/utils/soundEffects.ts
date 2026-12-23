@@ -20,6 +20,13 @@ const players = new Map<SoundName, AudioPlayer>();
 const playedAt = new Map<SoundName, number>();
 let modeSet = false;
 
+function setMode() {
+  if (modeSet) return;
+  modeSet = true;
+  // Never pause music or the reading voice for a pop.
+  setAudioModeAsync({ interruptionMode: 'mixWithOthers', playsInSilentMode: true }).catch(() => {});
+}
+
 function playerFor(name: SoundName): { player: AudioPlayer; fresh: boolean } {
   const known = players.get(name);
   if (known) {
@@ -27,11 +34,7 @@ function playerFor(name: SoundName): { player: AudioPlayer; fresh: boolean } {
     players.set(name, known);
     return { player: known, fresh: false };
   }
-  if (!modeSet) {
-    modeSet = true;
-    // Never pause music or the reading voice for a pop.
-    setAudioModeAsync({ interruptionMode: 'mixWithOthers', playsInSilentMode: true }).catch(() => {});
-  }
+  setMode();
   if (players.size >= MAX_PLAYERS) {
     const [oldest, old] = players.entries().next().value as [SoundName, AudioPlayer];
     players.delete(oldest);
@@ -66,4 +69,29 @@ export function playSound(name: SoundName) {
   } catch {
     // Sound is a nice-to-have; a blocked audio device must never break the game.
   }
+}
+
+/** Plays a tune over and over, softly under the sounds, until the function it gives back is called. Never throws. */
+export function playTune(name: SoundName): () => void {
+  let player: AudioPlayer | null = null;
+  try {
+    if (useSettings.getState().sound) {
+      setMode();
+      player = createAudioPlayer(SOUND_FILES[name]);
+      player.loop = true;
+      player.volume = 0.45;
+      player.play();
+    }
+  } catch {
+    // No music, then.
+  }
+  return () => {
+    try {
+      player?.pause();
+      player?.remove();
+    } catch {
+      // Already gone.
+    }
+    player = null;
+  };
 }

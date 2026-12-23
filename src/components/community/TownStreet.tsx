@@ -6,7 +6,6 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 import { Text } from '@/components/AppText';
 import { pillFace } from '@/components/Chrome';
 import { Fountain, SIGN_H, SIGNS, StreetFront, StreetLamp } from '@/components/community/streetFronts';
-import { figureTall } from '@/components/Figure';
 import { glideMs } from '@/components/Motion';
 import { Hills, SideCar, SignPost } from '@/components/streetDrawings';
 import { StreetPerson } from '@/components/StreetPerson';
@@ -14,21 +13,17 @@ import { Drawing } from '@/components/TownThing';
 import { SCENERY } from '@/components/townDrawings';
 import { INK, SOFT } from '@/constants/artStyle';
 import { findCar } from '@/constants/cars';
-import { SHOP_ITEMS } from '@/constants/shop';
 import { voiceOf, voiceSound } from '@/constants/sounds';
 import { useMotion } from '@/hooks/useAccessibility';
 import { useMultiDrag } from '@/hooks/useMultiDrag';
-import { useTownState } from '@/services/townSession';
+import { ME, useWalkers } from '@/hooks/useWalkers';
 import { useActiveProfile } from '@/store/profiles';
-import { figureFor, type FigureLook } from '@/utils/figures';
 import { garageOf } from '@/utils/garage';
 import { playSound } from '@/utils/soundEffects';
 import type { BuildingId } from '@/utils/town';
 import { isDoor, type TownLot } from '@/utils/townLayout';
 import { bunch, carBox, comesInAt, FRONTS, isBuilding, onPavement, planTownStreet, SHORT, STREETS, streetOf, walkingTo, walkMs, type Going, type StreetId, type TownStreetPlan } from '@/utils/townStreet';
 
-/** The player's own figure; buddies go by what the visit calls them. */
-const ME = 'me';
 /** Room over the roofs for the coins and the Bring and Friends buttons; on a phone on its side the roofs go up between them. */
 const topOf = (h: number) => (h < SHORT ? 10 : 62);
 /** How long the door stands open before the next screen comes up, and how long a street takes to fade in. */
@@ -39,13 +34,6 @@ interface Spot {
   x: number;
   y: number;
 }
-interface Walker {
-  id: string;
-  name: string;
-  figure: FigureLook;
-  tall: number;
-}
-
 interface Props {
   /** The lot the car is parked at. */
   parkedAt: TownLot;
@@ -62,7 +50,6 @@ interface Props {
  */
 export function TownStreet({ parkedAt, night, onDoor, onLeave }: Props) {
   const profile = useActiveProfile();
-  const { look } = useTownState();
   const { animate } = useMotion();
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [street, setStreet] = useState<StreetId>(() => streetOf(parkedAt.id));
@@ -77,20 +64,7 @@ export function TownStreet({ parkedAt, night, onDoor, onLeave }: Props) {
   const plan = useMemo(() => planTownStreet(street, w, h, topOf(h)), [street, w, h]);
   const car = useMemo(() => carBox(plan, parkedAt.id), [plan, parkedAt.id]);
 
-  const cast = useMemo((): Walker[] => {
-    if (!profile) return [];
-    const worn = SHOP_ITEMS.find((i) => i.id === profile.equipped.companion);
-    const along = look.chosen ? look.buddies : worn?.category === 'companion' ? [worn.companion.emoji] : [];
-    const me = figureFor(profile.avatar, profile);
-    return [
-      { id: ME, name: `${profile.name}, you`, figure: me, tall: figureTall(me) },
-      ...along.map((emoji): Walker => {
-        const figure = figureFor(emoji, profile);
-        const item = SHOP_ITEMS.find((i) => i.category === 'companion' && i.companion.emoji === emoji);
-        return { id: emoji, name: item?.name ?? 'Buddy', figure, tall: figureTall(figure) };
-      }),
-    ];
-  }, [profile, look]);
+  const cast = useWalkers();
 
   const carSpot = (at: TownStreetPlan): Spot => {
     const c = carBox(at, parkedAt.id);
@@ -193,7 +167,7 @@ export function TownStreet({ parkedAt, night, onDoor, onLeave }: Props) {
   const goIn = (lot: TownLot) => {
     playSound('doorOpen');
     setOpen(lot.id);
-    after(animate ? DOOR_MS : 0, () => (isBuilding(lot.kind) ? onDoor(lot.kind) : router.push('/buddy')));
+    after(animate ? DOOR_MS : 0, () => (isBuilding(lot.kind) ? onDoor(lot.kind) : router.push(lot.kind === 'pool' ? '/pool' : '/buddy')));
   };
   const getIn = () => {
     playSound('vroom');
@@ -334,10 +308,11 @@ export function TownStreet({ parkedAt, night, onDoor, onLeave }: Props) {
             ) : null}
 
             <View style={StyleSheet.absoluteFill} pointerEvents="box-none" {...touch.handlers}>
-              {people.map(({ id, name, figure, spot, size: s }) => {
+              {cast.map(({ id, name, figure }) => {
+                const i = people.findIndex((q) => q.id === id);
                 const held = touch.dragAt[id];
-                const at = held ?? spot;
-                return <StreetPerson key={id} id={id} name={name} figure={figure} size={s} x={at.x} y={at.y} held={!!held} hops={hops[id]} slow={pace[id]} />;
+                const at = held ?? people[i].spot;
+                return <StreetPerson key={id} id={id} name={name} figure={figure} size={people[i].size} x={at.x} y={at.y} held={!!held} hops={hops[id]} slow={pace[id]} z={i + 1} />;
               })}
             </View>
           </Animated.View>

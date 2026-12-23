@@ -65,6 +65,7 @@ stops when Animations is off in Settings or the phone's reduce-motion setting is
 | Buddy home, tree house and home visits | breathe, blink, nap, hop + wave on tap, dangle while carried, fall + land on drop, pop in, appliances, firelight |
 | Town map | drag and pinch, cars drive round the roads, fountain sprays, buildings bounce + zoom in |
 | Town streets (`community/TownStreet.tsx`) | tap to walk there with your buddies following, hop on tap, dangle while carried, doors swing open, a new street fades in |
+| Pool (`screens/PoolScreen.tsx`) | walk, climb, slide, bounce, flip and swim along a planned trip, splashes, bobbing, drifting floats, tipping bucket, party lights, notes; all still with Animations off |
 | Community buildings | breathe, blink, walk to new spots, hop + wave on wave, dangle while carried, fall + land on drop, things slide, park rides, farm animals, buddy at the mixer |
 | Home (Buddy Street) | your character and buddy breathe; tap your character to hop |
 | Rounds | buddy hops on right answers, shakes its head after misses, feedback pops in, confetti |

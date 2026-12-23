@@ -61,6 +61,7 @@ export default function RootLayout() {
         <Stack.Screen name="buddy" options={{ title: 'My buddy' }} />
         <Stack.Screen name="town" options={{ title: 'Town' }} />
         <Stack.Screen name="place" options={{ title: "Community" }} />
+        <Stack.Screen name="pool" options={{ title: 'Pool' }} />
         <Stack.Screen name="shift" options={{ title: 'Job' }} />
         <Stack.Screen name="visit-home" options={{ title: "Friend's home" }} />
         <Stack.Screen name="settings" options={{ title: 'Settings' }} />

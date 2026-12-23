@@ -27,6 +27,8 @@ interface Bytes {
 }
 const { readFileSync } = jest.requireActual<{ readFileSync: (path: string) => Bytes }>('fs');
 
+/** Music that plays over and over, so it may be longer. */
+const TUNES: SoundName[] = ['poolParty'];
 const NAMES = Object.keys(SOUND_FILES) as SoundName[];
 
 describe('sound files', () => {
@@ -34,7 +36,7 @@ describe('sound files', () => {
     const file = readFileSync(`assets/sounds/${name}.wav`);
     expect(file.toString('ascii', 0, 4)).toBe('RIFF');
     expect(file.readUInt16LE(22)).toBe(1);
-    expect((file.length - 44) / file.readUInt32LE(28)).toBeLessThan(1.5);
+    expect((file.length - 44) / file.readUInt32LE(28)).toBeLessThan(TUNES.includes(name) ? 8 : 1.5);
     let peak = 0;
     for (let i = 44; i + 1 < file.length; i += 2) peak = Math.max(peak, Math.abs(file.readInt16LE(i)));
     expect(peak).toBeGreaterThan(5000);
