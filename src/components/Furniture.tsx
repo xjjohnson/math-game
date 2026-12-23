@@ -11,6 +11,8 @@ interface Props {
 
 const WOOD = '#B07A4F';
 const DARK = INK;
+/** The blanket on a bought bed, also drawn over whoever lies in it. */
+export const BED_BLANKET = '#5C9CE0';
 const BOOK_COLORS = ['#EF5350', '#42A5F5', '#FFCA28', '#66BB6A', '#AB47BC', '#FF7043', '#26C6DA', '#EC407A'];
 
 /** Furniture with no good emoji, drawn in the home's flat style. */
@@ -109,6 +111,17 @@ export function Furniture({ shape, width, height }: Props) {
           </View>
         </>
       ) : null}
+      {shape === 'bed' ? (
+        // The mattress top is at the item's `seat` height, 0.45 up.
+        <>
+          <View style={[styles.slab, edge, { left: 0, width: width * 0.07, top: height * 0.08, bottom: 0, right: undefined }]} />
+          <View style={[styles.slab, edge, { left: width * 0.93, width: width * 0.07, top: height * 0.4, bottom: 0, right: undefined }]} />
+          <View style={[styles.pillow, edge, { left: width * 0.08, top: height * 0.41, width: width * 0.24, height: height * 0.22, borderRadius: height }]} />
+          <View style={[styles.slab, edge, { left: width * 0.05, right: width * 0.05, top: height * 0.72, height: height * 0.16 }]} />
+          <View style={[styles.slab, edge, { left: width * 0.06, right: width * 0.06, top: height * 0.55, height: height * 0.22, backgroundColor: '#FFFFFF' }]} />
+          <View style={[styles.slab, edge, { left: width * 0.34, right: width * 0.05, top: height * 0.52, height: height * 0.32, borderRadius: height * 0.08, backgroundColor: BED_BLANKET }]} />
+        </>
+      ) : null}
       {shape === 'bookshelf' ? (
         <View style={[styles.slab, edge, styles.shelfBox, { top: 0, bottom: 0 }]}>
           {[0, 1, 2].map((row) => (
@@ -136,6 +149,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  pillow: { position: 'absolute', backgroundColor: '#FFFFFF' },
   knob: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#F2C14E', borderWidth: 1, borderColor: DARK },
   chairBack: { backgroundColor: '#8E6BBF' },
   arm: { position: 'absolute', backgroundColor: '#7B58AE', borderRadius: 10 },

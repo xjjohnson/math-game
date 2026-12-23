@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, {
   cancelAnimation,
@@ -28,7 +28,7 @@ export function seedOf(text: string): number {
  * Runs `start` whenever `trigger` changes after the first render, so a new number
  * replays a one-off animation and mounting doesn't play it.
  */
-function useReplay(trigger: number | undefined, start: () => void) {
+export function useReplay(trigger: number | undefined, start: () => void) {
   const last = useRef(trigger);
   useEffect(() => {
     if (trigger === undefined || trigger === last.current) return;
@@ -49,6 +49,9 @@ export function useTimesOn(on: boolean): number {
   seen.current.on = on;
   return seen.current.n;
 }
+
+/** A walk in progress, for the legs of whoever is walking: steps taken so far, and which way (-1 left, 1 right). */
+export const StepsContext = createContext<{ steps: SharedValue<number>; dir: SharedValue<number> } | null>(null);
 
 /** A quick wobble back to still after a squash. */
 const SETTLE = { damping: 10, stiffness: 260 };
@@ -150,39 +153,6 @@ export function Lively({
   });
 
   return <Animated.View style={[styles.feet, style, look]}>{children}</Animated.View>;
-}
-
-/**
- * The wave of an arm drawn as a box that hangs from its shoulder: tilted `rest` degrees
- * about its middle when still, swung up from the shoulder and back while `wave` plays.
- * `out` is -1 for an arm on the right (swings up to the right) and 1 on the left.
- */
-export function useArmWave(wave: number | undefined, rest: number, armH: number, out: 1 | -1) {
-  const { animate } = useMotion();
-  const swing = useSharedValue(0);
-
-  useReplay(wave, () => {
-    if (!animate) return;
-    const up = { duration: 240, easing: Easing.out(Easing.quad) };
-    const tick = { duration: 160, easing: Easing.inOut(Easing.sin) };
-    swing.value = withSequence(
-      withTiming(130, up),
-      withTiming(105, tick),
-      withTiming(135, tick),
-      withTiming(105, tick),
-      withTiming(130, tick),
-      withTiming(0, { duration: 260, easing: Easing.in(Easing.quad) }),
-    );
-  });
-
-  // Turning about the shoulder moves the middle; this puts the still arm back where it was.
-  const rad = (rest * Math.PI) / 180;
-  const dx = (armH / 2) * Math.sin(rad);
-  const dy = (armH / 2) * (1 - Math.cos(rad));
-  return useAnimatedStyle(() => ({
-    transformOrigin: 'top',
-    transform: [{ translateX: dx }, { translateY: dy }, { rotate: `${rest + out * swing.value}deg` }],
-  }));
 }
 
 /** Eyelids that blink now and then, or stay shut while asleep. */
@@ -446,6 +416,7 @@ export function Glide({
   top,
   instant = false,
   walk = true,
+  slow = 1,
   grow = 1,
   bounce = 6,
   dangle = false,
@@ -460,6 +431,8 @@ export function Glide({
   instant?: boolean;
   /** Waddle and bounce on the way, for people and buddies; off for things that slide. */
   walk?: boolean;
+  /** Takes this many times as long, for an idle stroll. */
+  slow?: number;
   grow?: number;
   /** How high each step bounces, in points. */
   bounce?: number;
@@ -476,6 +449,8 @@ export function Glide({
   const x = useSharedValue(left);
   const y = useSharedValue(top);
   const steps = useSharedValue(0);
+  const dir = useSharedValue(1);
+  const walking = useMemo(() => ({ steps, dir }), [steps, dir]);
   const size = useSharedValue(grow);
   const swing = useSharedValue(0);
   const stretch = useSharedValue(0);
@@ -523,11 +498,12 @@ export function Glide({
       squashAfter(ms);
       return;
     }
-    const ms = glideMs(far);
-    const ease = Easing.inOut(Easing.quad);
+    const ms = Math.round(glideMs(far) * slow);
+    const ease = slow > 1 ? Easing.inOut(Easing.sin) : Easing.inOut(Easing.quad);
+    dir.value = left < x.value ? -1 : 1;
     x.value = withTiming(left, { duration: ms, easing: ease });
     y.value = withTiming(top, { duration: ms, easing: ease });
-    if (walk && far > 30) steps.value = withTiming(stepsFor(ms), { duration: ms, easing: Easing.linear });
+    if (walk && far > 30) steps.value = withTiming(stepsFor(ms / Math.min(1.7, slow)), { duration: ms, easing: Easing.linear });
     if (dropped) squashAfter(dropped && walk ? 0 : ms);
     // Only a new place (or picking up / letting go) moves it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -563,7 +539,9 @@ export function Glide({
   }));
   return (
     <Animated.View pointerEvents={pointerEvents} accessibilityLabel={accessibilityLabel} style={[styles.glide, style, look]}>
-      {dangle ? <Animated.View style={[styles.hang, hang]}>{children}</Animated.View> : children}
+      <StepsContext.Provider value={walk ? walking : null}>
+        {dangle ? <Animated.View style={[styles.hang, hang]}>{children}</Animated.View> : children}
+      </StepsContext.Provider>
     </Animated.View>
   );
 }

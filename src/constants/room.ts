@@ -131,7 +131,7 @@ export const ROOM_ITEM_GROUPS: { id: RoomItemGroup; name: string }[] = [
 ];
 
 /** Furniture drawn with shapes, for the pieces with no good emoji. */
-export type FurnitureShape = 'table' | 'coffeeTable' | 'nightstand' | 'stool' | 'bench' | 'beanbag' | 'armchair' | 'ottoman' | 'sideTable' | 'desk' | 'bookshelf';
+export type FurnitureShape = 'table' | 'coffeeTable' | 'nightstand' | 'stool' | 'bench' | 'beanbag' | 'armchair' | 'ottoman' | 'sideTable' | 'desk' | 'bookshelf' | 'bed';
 
 /** Things a buddy's home can hold, bought with coins in the buddy's home. */
 export interface RoomItem {
@@ -151,7 +151,7 @@ export interface RoomItem {
   wide?: number;
   /** Buddies (and small things) can sit on it, this far up its height (0 to 1). */
   seat?: number;
-  /** Buddies on it go to sleep. */
+  /** Buddies lie down on it and go to sleep. */
   sleep?: boolean;
   /** Small, but food sits on it at this height (a pan, a plate). */
   holds?: number;
@@ -285,7 +285,7 @@ export const ROOM_ITEMS: RoomItem[] = [
   { id: 'iceCream', name: 'Ice cream', emoji: '🍨', price: 15, size: 0.1, group: 'kitchen', fx: '😋', says: 'loves ice cream' },
   { id: 'juice', name: 'Juice', emoji: '🧃', price: 10, size: 0.09, group: 'kitchen' },
   // Bedroom
-  { id: 'bed', name: 'Bed', emoji: '🛏️', price: 40, size: 0.3, group: 'bedroom', seat: 0.45, sleep: true },
+  { id: 'bed', name: 'Bed', emoji: '🛏️', price: 40, size: 0.3, group: 'bedroom', draw: 'bed', wide: 1.6, seat: 0.45, sleep: true },
   { id: 'mirror', name: 'Mirror', emoji: '🪞', price: 30, size: 0.2, group: 'bedroom', fx: '✨', says: 'makes a silly face' },
   { id: 'dresser', name: 'Dresser', emoji: '🗄️', price: 35, size: 0.22, group: 'bedroom', top: 0.95 },
   { id: 'nightlight', name: 'Night light', emoji: '💡', price: 15, size: 0.11, group: 'bedroom', light: true },

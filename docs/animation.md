@@ -16,7 +16,7 @@ stops when Animations is off in Settings or the phone's reduce-motion setting is
    swing behind it like a pendulum, stretching a little and grinning (`Glide` with `dangle`, `happy` on
    `PersonFigure`). Let go up high, they fall to the floor (or onto the seat under them), speeding up as
    they drop, and squash when they touch down (`Glide` with `land`). Things squash on landing too.
-4. **Tap = react.** Tapping a person or buddy makes it hop and wave an arm (`useArmWave`);
+4. **Tap = react.** Tapping a person or buddy makes it hop and wave an arm (`useArm`);
    tapping a thing wiggles it.
 5. **Working = busy.** Someone doing a job bobs and rocks while it runs (`Busy`), with a short bubble
    over their head saying what they're doing ("Mixing! 🥄").
@@ -46,7 +46,17 @@ stops when Animations is off in Settings or the phone's reduce-motion setting is
     around (it keeps gliding a little after you let go), pinch, the ＋ and － buttons or the mouse wheel to
     zoom. Tapping a building makes it bounce and names it; tapping it again zooms in toward its door and
     goes inside. The camera math (`utils/townMap.ts`) never shows past the edge of the map.
-14. **Celebrations are short.** `Confetti`, `FloatUp` and `PopIn` play once and get out of the way.
+14. **Knees and elbows bend.** People's arms and legs are `Limb`s (`components/Limb.tsx`) that turn at two
+    joints. A `pose` (stand, sit, lie, hang) sets them, and `Glide` tells the legs when to step. On a seat,
+    hips are on the cushion and legs hang down; in a bed the first one lies under the blanket and anyone
+    after sits on its edge. Animal buddies stick their feet out to sit and lift them to walk.
+15. **Everyone watches.** Whatever a finger carries, eyes (and animals' heads) follow it, arms reach for
+    food that comes near, and a mouth opens when it's close enough to eat (`FocusContext`). This runs off
+    the main thread and redraws nobody.
+16. **Left alone, they potter about.** After six quiet seconds, one at a time, someone standing takes a few
+    steps near where they were put, or waves to a friend, who waves back. Never while a finger is down, never
+    off a seat, bed or swing, and it isn't saved: they're still where the child put them.
+17. **Celebrations are short.** `Confetti`, `FloatUp` and `PopIn` play once and get out of the way.
 
 ## Where it's used
 
@@ -60,8 +70,6 @@ stops when Animations is off in Settings or the phone's reduce-motion setting is
 
 ## Next ideas (not built yet)
 
-- Walking with legs that step, instead of a waddle.
-- Buddies that wander a little on their own when left alone for a while.
 - Cupboard and oven doors that ease open instead of snapping.
 - Buddies helping with other jobs (stacking shelves in the shop, reading in the library).
 

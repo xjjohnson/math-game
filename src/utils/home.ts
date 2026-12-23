@@ -22,6 +22,7 @@ import {
 import type { BuddySpot, Room, RoomThing } from '@/types';
 import { canCook, canEat, isDish, isGone } from '@/utils/kitchen';
 import { startingHouse } from '@/utils/room';
+import { BUDDY_HIPS, PERSON_HIPS } from '@/utils/limbs';
 import { BUDDY_KEY, FIXTURE_KEY, FLOOR_LINE, type Placement } from '@/utils/room';
 
 /** The home's size in pixels, worked out from the space it has on screen. */
@@ -159,6 +160,8 @@ export interface Piece {
   /** Sitting in a built-in seat: its id, and how much of its bottom is hidden behind the seat's front. */
   builtIn?: string;
   sunk?: number;
+  /** Sitting on a seat with their legs over the edge, or lying in a bed. Standing without one. */
+  pose?: 'sit' | 'lie';
   /** Draw order: the bottom of what it stands on, so a buddy on a couch draws with the couch. */
   rootY: number;
   depth: number;
@@ -175,7 +178,10 @@ export interface BuddyAt {
  * Where a person's hand is, from the middle of their box: sideways, and up from the feet,
  * as shares of their drawn height. Matches the arm drawn in PersonFigure.
  */
-export const PERSON_HAND = { side: 0.2, up: 0.35 } as const;
+export const PERSON_HAND = { side: 0.2, up: 0.33 } as const;
+
+/** A seat lower than this (a cushion on the ground, the fort's doorway) has no room for legs, so they stand on it. */
+const SIT_HEIGHT = 0.07;
 
 function clampAround(x: number, center: number, half: number): number {
   return half <= 0 ? center : Math.min(center + half, Math.max(center - half, x));
@@ -209,6 +215,16 @@ export function layoutHome(room: Room, buddies: BuddyAt[], size: HomeSize, open:
     return piece;
   };
 
+  /** Beds with someone in already. */
+  const inBed = new Set<string>();
+  /** The first one into a bed lies down; anyone after sits on its edge, by the foot, so no face is hidden. */
+  const lieDown = (bed: string): boolean => {
+    if (inBed.has(bed)) return false;
+    inBed.add(bed);
+    return true;
+  };
+  const hips = (b: BuddyAt) => (b.personHeight === undefined ? BUDDY_HIPS : b.personHeight * PERSON_HIPS);
+
   const build = (key: string): Piece | null => {
     const b = buddyAt.get(key);
     if (b) {
@@ -221,14 +237,27 @@ export function layoutHome(room: Room, buddies: BuddyAt[], size: HomeSize, open:
         x = clampAround(x, (line.left + line.right) / 2, (line.right - line.left) / 2);
         const sunk = Math.max(0, line.y - line.rimY);
         const side = px * (fixed.scale ?? 1);
-        return { key, x, y: line.y, width: side, height: side, buddyId: b.id, builtIn: fixed.id, sunk, rootY: size.floorY, depth: 0 };
+        const base = { key, x, y: line.y, width: side, height: side, buddyId: b.id, builtIn: fixed.id, sunk, rootY: size.floorY, depth: 0 };
+        // On a swing they sit; in a bed they lie along it, head on the pillow at its left end.
+        if (fixed.pivot !== undefined) return { ...base, y: line.y + side * hips(b), pose: 'sit' };
+        if (fixed.sleep) {
+          if (lieDown(fixed.id)) return { ...base, x: line.left + side * 0.25, pose: 'lie' };
+          return { ...base, x: line.right - side * 0.2, y: line.rimY + side * hips(b), sunk: 0, pose: 'sit', depth: 1 };
+        }
+        return base;
       }
       const seat = b.spot.on && !b.spot.on.startsWith(FIXTURE_KEY) ? place(b.spot.on) : null;
       const ledge = seat?.item?.seat !== undefined ? ledgeOf(seat) : null;
       if (seat && ledge !== null) {
         y = ledge;
         x = clampAround(x, seat.x, seat.width / 2 - px * 0.3);
-        return { key, x, y, width: px, height: px, buddyId: b.id, parent: seat.key, rootY: seat.rootY, depth: seat.depth + 1 };
+        const base = { key, x, y, width: px, height: px, buddyId: b.id, parent: seat.key, rootY: seat.rootY, depth: seat.depth + 1 };
+        if (seat.item?.sleep) {
+          if (lieDown(seat.key)) return { ...base, x: seat.x - px * 0.12, pose: 'lie' };
+          return { ...base, x: seat.x + seat.width / 2 - px * 0.3, y: y + px * hips(b), pose: 'sit', depth: base.depth + 1 };
+        }
+        // Their bottom is on the seat, and their legs hang down in front of it.
+        return seat.y - ledge >= SIT_HEIGHT * unit ? { ...base, y: y + px * hips(b), pose: 'sit' } : base;
       }
       return { key, x, y, width: px, height: px, buddyId: b.id, rootY: y, depth: 0 };
     }
