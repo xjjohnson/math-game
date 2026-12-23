@@ -70,3 +70,10 @@ The character buddies (Bluey, Stitch and so on) keep their own pictures and a mo
 `constants/sizes.ts` says how tall each animal stands next to a grown-up (1). The home, tree house,
 fort, first screen and town all use it. Nothing goes below about 0.28, so small fingers can still
 pick up a chick.
+
+## Buddy accessories
+
+Hats, glasses and neckwear on animal buddies are the same drawn pieces people wear
+(`PersonAccessories.tsx`), drawn inside the head's box so they turn with it. Each head's top, face
+width and eye height come from `components/headFit.ts` (a head not listed there uses its own eye
+height). Buddy `dressed` values are wearable ids, not emoji.
