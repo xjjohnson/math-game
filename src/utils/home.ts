@@ -10,6 +10,8 @@ import {
   type Gadget,
   findRoomItem,
   isSmall,
+  NOOKS,
+  type Appliance,
   ROOM_SPAN,
   type Cupboard,
   type FixtureSpot,
@@ -18,6 +20,7 @@ import {
   type Surface,
 } from '@/constants/room';
 import type { BuddySpot, Room, RoomThing } from '@/types';
+import { canCook, canEat, isDish, isGone } from '@/utils/kitchen';
 import { startingHouse } from '@/utils/room';
 import { BUDDY_KEY, FIXTURE_KEY, FLOOR_LINE, type Placement } from '@/utils/room';
 
@@ -79,6 +82,13 @@ export function fixtureBox(f: FixtureSpot, size: HomeSize): Box {
     top: size.floorY - (f.bottom + f.height) * size.unit,
     height: f.height * size.unit,
   };
+}
+
+/** The space inside a microwave or dishwasher. */
+function nookBox(a: Appliance, size: HomeSize): Box {
+  const box = fixtureBox(a, size);
+  const n = NOOKS[a.kind] ?? { left: 0, top: 0, width: 1, height: 1 };
+  return { left: box.left + n.left * box.width, top: box.top + n.top * box.height, width: n.width * box.width, height: n.height * box.height };
 }
 
 /** Inside a cupboard: the space behind the door, each shelf's height and how many fit on one. */
@@ -173,7 +183,7 @@ function clampAround(x: number, center: number, half: number): number {
 
 /** The height on a table or seat where things rest, in pixels. */
 export function ledgeOf(p: Piece): number | null {
-  const lift = p.item?.top ?? p.item?.seat;
+  const lift = p.item?.top ?? p.item?.seat ?? p.item?.holds;
   return lift === undefined ? null : p.y - p.height * lift;
 }
 
@@ -185,7 +195,7 @@ export function ledgeOf(p: Piece): number | null {
 export function layoutHome(room: Room, buddies: BuddyAt[], size: HomeSize, open: ReadonlySet<string>): Piece[] {
   // Spots are in rooms across the home.
   const { areaWidth: W, height: H, unit } = size;
-  const things = new Map(room.things.filter((t) => t.placed).map((t) => [t.key, t]));
+  const things = new Map(room.things.filter((t) => t.placed && !isGone(t)).map((t) => [t.key, t]));
   const buddyAt = new Map(buddies.map((b) => [BUDDY_KEY + b.id, b]));
   const done = new Map<string, Piece | null>();
   const visiting = new Set<string>();
@@ -244,7 +254,15 @@ export function layoutHome(room: Room, buddies: BuddyAt[], size: HomeSize, open:
     let x = t.x * W;
     let y = t.y * H;
     let parent: Piece | null = null;
-    if (t.on?.startsWith(FIXTURE_KEY)) {
+    const nook = t.on?.startsWith(FIXTURE_KEY) ? size.built.appliances.find((a) => FIXTURE_KEY + a.id === t.on && NOOKS[a.kind]) : undefined;
+    if (nook) {
+      // Behind the glass of the microwave or dishwasher.
+      const box = nookBox(nook, size);
+      h = Math.min(h, box.height * 0.8);
+      w = h * (item.wide ?? 1);
+      x = clampAround(x, box.left + box.width / 2, NOOKS[nook.kind]?.fits === 1 ? 0 : (box.width - w) / 2);
+      y = box.top + box.height;
+    } else if (t.on?.startsWith(FIXTURE_KEY)) {
       const s = findSurface(t.on.slice(FIXTURE_KEY.length));
       if (s) {
         const line = surfaceLine(s, size);
@@ -272,6 +290,8 @@ export function layoutHome(room: Room, buddies: BuddyAt[], size: HomeSize, open:
       }
     } else if (t.on) {
       parent = place(t.on);
+      // On a pan that's shut away in a cupboard.
+      if (!parent && things.get(t.on)?.in) return null;
       const ledge = parent ? ledgeOf(parent) : null;
       if (parent && ledge !== null) {
         y = ledge;
@@ -344,6 +364,14 @@ export function dropThing(
   if (!piece.item || !isSmall(piece.item)) return free;
   const midY = baseY - piece.height / 2;
 
+  for (const a of size.built.appliances) {
+    const nook = NOOKS[a.kind];
+    if (!nook || !piece.thing || !inside(baseX, midY, fixtureBox(a, size))) continue;
+    if (!(a.kind === 'microwave' ? canCook(piece.thing) : isDish(piece.thing))) continue;
+    const on = FIXTURE_KEY + a.id;
+    if (pieces.filter((p) => p.key !== piece.key && p.thing?.on === on).length < nook.fits) return { ...free, on };
+  }
+
   for (const c of size.built.cupboards) {
     if (!open.has(c.id)) continue;
     const { inner, row, band, capacity } = shelvesOf(c, size);
@@ -368,6 +396,8 @@ export function dropThing(
     .filter((p) => {
       const ledge = ledgeOf(p);
       if (p.key === piece.key || p.stored || ledge === null) return false;
+      // A pan or plate takes one food at a time.
+      if (p.item?.holds !== undefined && (!piece.thing || !canEat(piece.thing) || pieces.some((q) => q.parent === p.key && q.key !== piece.key))) return false;
       return Math.abs(baseX - p.x) <= p.width / 2 && baseY >= ledge - size.unit * 0.15 && baseY <= p.y;
     })
     .pop();
@@ -424,4 +454,15 @@ export function slideTrip(size: HomeSize): { top: { x: number; y: number }; foot
   const top = { x: box.left + box.width * FORT.width, y: box.top + box.height * FORT.platform };
   const foot = { x: box.left + box.width * 0.97, y: size.floorY };
   return { top, foot, off: { x: foot.x + size.screen * 0.06, y: size.floorY + size.unit * 0.05 } };
+}
+
+/** The topmost thing standing out in the room under a spot, give or take `slack` pixels, that `want` accepts. Not one in a cupboard. */
+export function thingUnder(pieces: Piece[], x: number, y: number, skip: string, slack: number, want: (t: RoomThing) => boolean): Piece | null {
+  for (let i = pieces.length - 1; i >= 0; i--) {
+    const p = pieces[i];
+    if (!p.thing || p.stored || p.key === skip || !want(p.thing)) continue;
+    const box = boxOf(p);
+    if (inside(x, y, { left: box.left - slack, top: box.top - slack, width: box.width + slack * 2, height: box.height + slack * 2 })) return p;
+  }
+  return null;
 }

@@ -1,7 +1,7 @@
 import { foundToday, hidingAt, livesInTank } from '@/utils/axolotl';
 import { router, Stack } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { PanResponder, Pressable, ScrollView, StyleSheet, View, type HostInstance } from 'react-native';
+import { AccessibilityInfo, PanResponder, Pressable, ScrollView, StyleSheet, View, type HostInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text } from '@/components/AppText';
@@ -23,6 +23,7 @@ import { parsePrintId, printId, PRINT_MS, PRINTER_ITEM, SPOOL_PRICE, findFilamen
 import { Confetti, Picked, SlideIn } from '@/components/Motion';
 import { PopIn } from '@/components/PopIn';
 import { Screen } from '@/components/Screen';
+import { ToyBox } from '@/components/ToyBox';
 import { Sticker } from '@/components/Sticker';
 import { stickerText } from '@/constants/art';
 import {
@@ -82,6 +83,7 @@ import { dateKey } from '@/utils/dates';
 import { homeBuddiesOf } from '@/utils/homeVisit';
 import { generate } from '@/utils/mathEngine';
 import { BUDDY_KEY, buddiesHome, canRemoveRoom, FIXTURE_KEY, nextRoomPrice, roomName, thingLimit } from '@/utils/room';
+import { tastesBad, DISHES } from '@/utils/kitchen';
 import { createRng, pick, randomSeed } from '@/utils/seededRandom';
 import { owns } from '@/utils/shop';
 import { canWear, lookOf, moodOf, MOOD_EMOJI, MOOD_NAME, outfitOf } from '@/utils/wardrobe';
@@ -125,8 +127,6 @@ const GAME_OPERATIONS: Operation[] = ['add', 'subtract', 'multiply'];
 /** How long the buddy's speech bubble stays up. */
 const LINE_MS = 5000;
 
-const FOOD_GROUPS: RoomItemGroup[] = ['kitchen', 'thanksgiving'];
-
 interface Game {
   problem: Problem;
   number: number;
@@ -148,6 +148,7 @@ export function BuddyScreen() {
   }, [savedPictures]);
   const { careForBuddy, equip, buyRoomItem, buildHomeRoom, renameHomeRoom, removeHomeRoom, moveInRoom, moveHomeRoom, setPlaced, paintRoom, setBuddyHome, wear, undress, setLook, setMood, takeOff, moveWearable } =
     useProfiles();
+  const { kitchen, restock } = useProfiles();
   const { buyFilament, printToy, recordPrinterCheck, setFortBlanket, claimTreeHouseCoins } = useProfiles();
   /** A folded blanket fort being set up (its thing key), and a built one open to play inside. */
   const [fortSetup, setFortSetup] = useState<string | null>(null);
@@ -159,10 +160,14 @@ export function BuddyScreen() {
   const [printing, setPrinting] = useState<{ printerKey: string; toyKey: string; job: PrintJob } | null>(null);
   const printTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const insets = useSafeAreaInsets();
+  const homeTips = useSettings((s) => s.homeTips);
   const [line, setLine] = useState<string | null>(
-    'Tap doors to open them. Drag small things onto shelves, tables or a buddy to hold!',
+    homeTips ? 'Tap doors to open them. Drag small things onto shelves, tables or a buddy to hold!' : null,
   );
   const [tab, setTab] = useState<Tab | null>(profile?.equipped.companion ? null : 'buddies');
+  /** The tab the toy box opens: the last one used. */
+  const lastTab = useRef<Tab>('toys');
+  if (tab) lastTab.current = tab;
   const [area, setArea] = useState(0);
   /** The middle of the screen, in rooms across the home; new things land there. */
   const viewAt = useRef<number | undefined>(undefined);
@@ -171,8 +176,6 @@ export function BuddyScreen() {
   /** The room name button, where a dragged thing can be dropped to send it to another room. */
   const pillRef = useRef<HostInstance>(null);
   const pillBox = useRef<{ x: number; y: number; w: number; h: number } | null>(null);
-  const homeTips = useSettings((s) => s.homeTips);
-  const updateSettings = useSettings((s) => s.update);
   const [game, setGame] = useState<Game | null>(null);
   /** Bumped to make the buddy hop and wave, and to throw confetti on a new level. */
   const [cheers, setCheers] = useState(0);
@@ -195,6 +198,12 @@ export function BuddyScreen() {
     },
     [],
   );
+
+  // Food that was eaten last time is back in the fridge.
+  const playerId = profile?.id;
+  useEffect(() => {
+    if (playerId) restock(playerId);
+  }, [playerId, restock]);
 
   /** Shows `steps` of faces on a buddy one after another (each for its ms), then its own face again. */
   const feel = (buddyId: string, ...steps: [Mood, number][]) => {
@@ -257,7 +266,11 @@ export function BuddyScreen() {
   const areaName = house[here] ? roomName(house[here]).toLowerCase() : 'room';
 
 
-  const say = (text: string) => setLine(text);
+  const say = (text: string) => {
+    setLine(text);
+    // With the words off, a screen reader still says them.
+    if (!homeTips) AccessibilityInfo.announceForAccessibility?.(text);
+  };
   /** What is being sent to another room: "teddy bear", or a buddy's name. */
   const sendName = (key: string, start = false) => {
     if (key.startsWith(BUDDY_KEY)) return nameOf(key.slice(BUDDY_KEY.length));
@@ -361,12 +374,7 @@ export function BuddyScreen() {
       return;
     }
     const holder = thing.on?.startsWith(BUDDY_KEY) ? nameOf(thing.on.slice(BUDDY_KEY.length)) : null;
-    if (holder && FOOD_GROUPS.includes(item.group) && !item.says) {
-      playSound(voiceSound(voiceOf(homeBuddies.find((b) => BUDDY_KEY + b.id === thing.on)?.person?.look), 'Yum'));
-      say(`${holder} takes a bite of the ${what}. Yum! 😋`);
-      feel(thing.on!.slice(BUDDY_KEY.length), ['silly', 2200]);
-    }
-    else if (item.light) say(`Click! ${stickerText(item.emoji)}`);
+    if (item.light) say(`Click! ${stickerText(item.emoji)}`);
     else if (item.says) say(`${holder ?? name} ${item.says}! ${item.fx ?? ''}`);
     else if (holder) say(`${holder} holds the ${what} tight.`);
     else if (item.id === PICTURE_ITEM) say(`${name} loves your picture! 🎨`);
@@ -474,6 +482,13 @@ export function BuddyScreen() {
           }}
           onTapThing={tapThing}
           onTapBuddy={tapBuddy}
+          onKitchen={(act) => kitchen(profile.id, act)}
+          onEat={(id, thing, last) => {
+            const what = thing.dish ? DISHES[thing.dish].name.toLowerCase() : findRoomItem(thing.itemId)?.name.toLowerCase() ?? 'food';
+            const bad = tastesBad(thing);
+            feel(id, bad ? [thing.cook === 'burnt' ? 'cross' : 'surprised', 1800] : last ? ['silly', 2200] : ['happy', 1200]);
+            say(bad ? `${nameOf(id)} tries the ${thing.cook === 'burnt' ? `burnt ${what}` : what}. Yuck! 😝` : last ? `${nameOf(id)} finished the ${what}. Yum! 😋` : `${nameOf(id)} tries the ${what}.`);
+          }}
           pictures={hungPictures}
           onToggle={(what, open) => {
             if (!open) return;
@@ -621,16 +636,6 @@ export function BuddyScreen() {
               </Text>
             </View>
           </View>
-          {!homeTips ? (
-            <Pressable
-              onPress={() => updateSettings({ homeTips: true })}
-              accessibilityRole="button"
-              accessibilityLabel="Show tips"
-              style={({ pressed }) => [styles.round, styles.tipsButton, pressed && styles.pressed]}
-            >
-              <Text style={styles.roomText}>💬</Text>
-            </Pressable>
-          ) : null}
           {homeTips ? (
             <View style={styles.tagRow}>
               {buddyId ? (
@@ -640,18 +645,6 @@ export function BuddyScreen() {
                   </Text>
                 </View>
               ) : null}
-              <Pressable
-                onPress={() => {
-                  updateSettings({ homeTips: false });
-                  setLine(null);
-                }}
-                accessibilityRole="button"
-                accessibilityLabel="Hide tips"
-                hitSlop={8}
-                style={({ pressed }) => [styles.tag, pressed && styles.pressed]}
-              >
-                <Text style={styles.tagText}>✕ Hide</Text>
-              </Pressable>
             </View>
           ) : null}
           {line && homeTips ? (
@@ -666,6 +659,7 @@ export function BuddyScreen() {
         {game || tab || printerKey || fortSetup ? (
           <SlideIn key={game ? 'game' : printerKey ? 'printer' : fortSetup ? 'fort' : tab ?? ''} style={styles.drawer}>
             <GridPaper />
+            {line && !homeTips ? <Text style={styles.drawerLine}>{line}</Text> : null}
             {game ? (
               <View style={styles.game}>
                 <Text style={styles.hint}>
@@ -828,10 +822,20 @@ export function BuddyScreen() {
               />
             ) : null}
           </SlideIn>
-        ) : null}
+        ) : (
+          <View style={styles.toyBox}>
+            <ToyBox
+              dot={careWaiting}
+              onPress={() => {
+                setLine(null);
+                setTab(lastTab.current);
+              }}
+            />
+          </View>
+        )}
       </View>
 
-      <View style={[styles.tabs, { paddingBottom: Math.max(insets.bottom, spacing.xs) }]}>
+      {tab || game ? <View style={[styles.tabs, { paddingBottom: Math.max(insets.bottom, spacing.xs) }]}>
         {/* A red dot on Care until the buddy has had some love today. */}
         {TABS.map((t) => {
           const on = tab === t.id && !game;
@@ -860,7 +864,16 @@ export function BuddyScreen() {
             </Pressable>
           );
         })}
-      </View>
+        <Pressable
+          onPress={() => setTab(null)}
+          disabled={!!game}
+          accessibilityRole="button"
+          accessibilityLabel="Close the toy box"
+          style={({ pressed }) => [styles.tab, styles.closeTab, pressed && styles.pressed]}
+        >
+          <Text style={styles.closeText}>✕</Text>
+        </Pressable>
+      </View> : <View style={{ height: insets.bottom }} />}
       {carried ? (
         <View
           pointerEvents="none"
@@ -963,8 +976,8 @@ function CareDrawer({ profile, name, treat, hasBuddy, mood, onMood, onPet, onTre
       </View>
       <Text style={styles.hint}>
         {toNext === null
-          ? `Level ${MAX_BUDDY_LEVEL}: best friends forever!`
-          : `${toNext} more ${toNext === 1 ? 'heart' : 'hearts'} to Level ${level + 1}` +
+          ? `${name} · Level ${MAX_BUDDY_LEVEL}: best friends forever!`
+          : `${name} · Level ${level} · ${toNext} more ${toNext === 1 ? 'heart' : 'hearts'} to Level ${level + 1}` +
             (nextGift ? ` (gets a ${nextGift})` : '')}
       </Text>
       <View style={styles.row}>
@@ -1499,7 +1512,6 @@ const styles = StyleSheet.create({
   roundText: { fontSize: 22 },
   roomButton: { width: 40, height: 40, borderRadius: 20 },
   roomText: { fontSize: 19 },
-  tipsButton: { width: 40, height: 40, borderRadius: 20, alignSelf: 'flex-end' },
   tagRow: { flexDirection: 'row', gap: spacing.xs, alignItems: 'center' },
   coins: {
     minHeight: 48,
@@ -1550,6 +1562,8 @@ const styles = StyleSheet.create({
   },
   tab: { flex: 1, maxWidth: 140, minHeight: 64, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'transparent' },
   tabOn: { borderColor: INK },
+  closeTab: { maxWidth: 56 },
+  closeText: { fontSize: 24, fontWeight: '900', color: colors.text },
   tabIcon: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#FFFFFF', boxShadow: `0px 0px 0px 1.5px ${INK}` },
   tabEmoji: { fontSize: 20 },
   tabName: { fontSize: 13, fontWeight: '800', color: colors.text, marginTop: 2 },
@@ -1563,6 +1577,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   fill: { height: '100%', backgroundColor: '#F06292' },
+  drawerLine: { fontSize: 17, fontWeight: '900', color: colors.text, textAlign: 'center' },
+  toyBox: { position: 'absolute', right: spacing.sm, bottom: spacing.sm },
   hint: { fontSize: 15, fontWeight: '700', color: colors.textMuted, textAlign: 'center' },
   game: { gap: spacing.sm },
   problem: { fontSize: 40, fontWeight: '900', color: colors.text, textAlign: 'center' },

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, Ellipse, G, Line, Path, Polygon, Rect } from 'react-native-svg';
 
+import { KITCHEN_DRAWINGS, type Draw, type Kit } from '@/components/kitchenDrawings';
 import { DUMPLINGS, type DumplingLook } from '@/constants/dumplings';
 import { BRIGHT, INK, inkWidth, shade, SHINE, SOFT, tint } from '@/constants/artStyle';
 
@@ -10,14 +11,6 @@ import { BRIGHT, INK, inkWidth, shade, SHINE, SOFT, tint } from '@/constants/art
  * 100 x 100 box with its bottom on the floor line, so seats and tops line up with the item's
  * `seat` / `top` heights in constants/room.ts. Add more ids to DRAWINGS bit by bit.
  */
-
-type Draw = (k: Kit) => ReactNode;
-
-/** What every drawing gets: the outline props, ready to spread. */
-interface Kit {
-  /** Outline: INK at the right width for this size. */
-  o: { stroke: string; strokeWidth: number; strokeLinejoin: 'round'; strokeLinecap: 'round' };
-}
 
 const WOOD = SOFT.wood;
 const WOOD_DARK = shade(SOFT.wood);
@@ -55,7 +48,8 @@ const dumpling = (d: DumplingLook): Draw => ({ o }) => (
   </G>
 );
 
-const DRAWINGS: Record<string, Draw> = {
+export const DRAWINGS: Record<string, Draw> = {
+  ...KITCHEN_DRAWINGS,
   ...Object.fromEntries(DUMPLINGS.map((d) => [d.id, dumpling(d)])),
   couch: ({ o }) => (
     <G>
@@ -221,29 +215,6 @@ const DRAWINGS: Record<string, Draw> = {
       {shine(49, 21, 2.5)}
     </G>
   ),
-  milk: ({ o }) => (
-    <G>
-      <Path d="M28,14 L36,96 L64,96 L72,14 Z" fill="#DCEFFB" {...o} />
-      <Path d="M30.5,34 L36.5,94 L63.5,94 L69.5,34 Z" fill={SOFT.white} />
-      <Path d="M28,14 L36,96 L64,96 L72,14 Z" fill="none" {...o} />
-      <Line x1={30.5} y1={34} x2={69.5} y2={34} {...o} />
-      <Path d="M38,42 L41,86" fill="none" stroke="#DCEFFB" strokeWidth={4} strokeLinecap="round" />
-    </G>
-  ),
-  cocoa: ({ o }) => (
-    <G>
-      {[38, 54].map((x) => (
-        <Path key={x} d={`M${x},26 Q${x - 6},18 ${x},12 Q${x + 6},6 ${x},0`} fill="none" stroke={SOFT.stone} strokeWidth={3} strokeLinecap="round" />
-      ))}
-      <Path d="M72,50 Q92,50 90,66 Q88,80 70,78" fill="none" {...o} strokeWidth={o.strokeWidth * 2.6} stroke={INK} />
-      <Path d="M72,50 Q92,50 90,66 Q88,80 70,78" fill="none" stroke={BRIGHT.red} strokeWidth={o.strokeWidth * 1.2} strokeLinecap="round" />
-      <Rect x={18} y={34} width={56} height={62} rx={10} fill={BRIGHT.red} {...o} />
-      <Ellipse cx={46} cy={36} rx={26} ry={6} fill="#7A4A30" {...o} />
-      <Rect x={34} y={31} width={8} height={7} rx={2} fill={SOFT.white} {...o} />
-      <Rect x={48} y={32} width={8} height={7} rx={2} fill={SOFT.white} {...o} />
-      <Circle cx={46} cy={66} r={9} fill={SOFT.white} opacity={0.85} />
-    </G>
-  ),
   teddy: ({ o }) => {
     const fur = '#C68B59';
     return (
@@ -363,14 +334,18 @@ interface Props {
   height: number;
 }
 
+/** Outline props for a drawing this many pixels wide; in pixels it matches people and furniture of the same height. */
+export function outline(side: number): Kit['o'] {
+  const strokeWidth = (Math.max(1.5, inkWidth(side * 1.4)) * 100) / side;
+  return { stroke: INK, strokeWidth, strokeLinejoin: 'round', strokeLinecap: 'round' };
+}
+
 /** A room thing drawn in the outlined style, sitting on the bottom of its box. */
 export function DrawnItem({ id, width, height }: Props) {
   const draw = DRAWINGS[id];
   if (!draw) return null;
   const side = Math.min(width, height);
-  // Outline in pixels matches people and furniture of the same height.
-  const strokeWidth = (Math.max(1.5, inkWidth(side * 1.4)) * 100) / side;
-  const o = { stroke: INK, strokeWidth, strokeLinejoin: 'round' as const, strokeLinecap: 'round' as const };
+  const o = outline(side);
   return (
     <View style={{ width, height, alignItems: 'center', justifyContent: 'flex-end' }} accessibilityElementsHidden importantForAccessibility="no">
       <Svg width={side} height={side} viewBox="-3 -3 106 106">

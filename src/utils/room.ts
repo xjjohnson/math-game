@@ -342,7 +342,7 @@ export function removeRoom(profile: Profile, slot: number): Profile {
     const inCupboard = t.in ? findCupboard(t.in)?.area === gone.id : false;
     const heldByMover = t.on?.startsWith(BUDDY_KEY) && movedBuddies.has(t.on.slice(BUDDY_KEY.length));
     if (heldByMover) return t;
-    if (inCupboard || (!t.in && inGone(t.x))) return { key: t.key, itemId: t.itemId, placed: false, x: 0, y: 0.88 };
+    if (inCupboard || (!t.in && inGone(t.x))) return { ...loose(t, { x: 0, y: 0.88 }), placed: false };
     return t;
   });
   let room: Room = { ...profile.room, things };
@@ -432,7 +432,8 @@ export interface Placement extends RoomSpot {
 
 /** A thing with nothing under it and in no cupboard. */
 function loose(t: RoomThing, spot: RoomSpot): RoomThing {
-  return { key: t.key, itemId: t.itemId, placed: t.placed, x: spot.x, y: spot.y };
+  const { on: _on, in: _in, shelf: _shelf, ...rest } = t;
+  return { ...rest, x: spot.x, y: spot.y };
 }
 
 /** Moves whatever rests on `key` (and what rests on those) by the same amount. */

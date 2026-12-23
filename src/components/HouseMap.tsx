@@ -6,6 +6,7 @@ import { findRoomItem, FLOOR_COLORS, MAX_ROOMS, ROOM_KINDS, ROOM_NAME_MAX, type 
 import { colors, radius, spacing } from '@/constants/theme';
 import type { AreaPaint, HouseRoom, Room } from '@/types';
 import { areaAt, defaultRoomName, roomEmoji, roomName, roomsOfKind } from '@/utils/room';
+import { isGone } from '@/utils/kitchen';
 
 /** Rooms on each floor of the House map. */
 export const ROOMS_PER_FLOOR = 4;
@@ -21,7 +22,7 @@ export function peekRooms(house: HouseRoom[], room: Room, buddies: { id: string;
   const peeks: RoomPeek[] = house.map(() => ({ things: [], faces: [] }));
   const count = house.length;
   for (const t of room.things) {
-    if (!t.placed || t.in) continue;
+    if (!t.placed || t.in || isGone(t)) continue;
     const peek = peeks[areaAt(t.x, count)];
     const emoji = findRoomItem(t.itemId)?.emoji;
     if (peek && emoji && !emoji.startsWith('@') && peek.things.length < 6) peek.things.push(emoji);

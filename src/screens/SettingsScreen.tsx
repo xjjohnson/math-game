@@ -17,6 +17,7 @@ const TOGGLES: { key: ToggleKey; label: string }[] = [
   { key: 'sound', label: 'Sound effects' },
   { key: 'textToSpeech', label: 'Read problems aloud' },
   { key: 'haptics', label: 'Vibration' },
+  { key: 'homeTips', label: 'Room tips (words in the buddy home)' },
   { key: 'dyslexiaFont', label: 'Dyslexia-friendly font' },
   { key: 'colorblindPalette', label: 'Colorblind-safe colors' },
 ];

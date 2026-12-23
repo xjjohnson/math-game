@@ -44,6 +44,7 @@ import { moveWearable, setLook, setMood, takeOff, undress, wear, type MoveResult
 import type { Mood } from '@/components/PersonFigure';
 import type { PersonLook } from '@/constants/wardrobe';
 import type { RoomKind } from '@/constants/room';
+import { kitchenAct, restock, type KitchenAct } from '@/utils/kitchen';
 
 function emptyStats(): Profile['stats'] {
   return {
@@ -131,6 +132,10 @@ interface ProfilesState {
   removeHomeRoom: (id: string, slot: number) => void;
   /** Moves a thing in the home, or a buddy when `key` is BUDDY_KEY plus its id. */
   moveInRoom: (id: string, key: string, place: Placement) => void;
+  /** Eating, cooking, pouring, mixing and washing up (utils/kitchen.ts). */
+  kitchen: (id: string, act: KitchenAct) => void;
+  /** Puts eaten food back in the fridge, free. */
+  restock: (id: string) => void;
   setPlaced: (id: string, key: string, placed: boolean, area: number, at?: number) => void;
   paintRoom: (id: string, part: 'wall' | 'floor', color: number, area: number) => void;
   /** Hangs a picture from the School easel in the buddies' home. */
@@ -281,6 +286,8 @@ export const useProfiles = create<ProfilesState>()(
         set((s) => ({
           profiles: s.profiles.map((p) => (p.id === id ? moveInRoom(p, key, spot) : p)),
         })),
+      kitchen: (id, act) => set((s) => ({ profiles: s.profiles.map((p) => (p.id === id ? kitchenAct(p, act) : p)) })),
+      restock: (id) => set((s) => ({ profiles: s.profiles.map((p) => (p.id === id ? restock(p) : p)) })),
       hangPicture: (id, pictureId) => {
         const current = get().profiles.find((p) => p.id === id);
         if (!current) return 'full';

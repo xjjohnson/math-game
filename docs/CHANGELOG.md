@@ -1,5 +1,18 @@
 # Change log
 
+## 2026-12-23 (Working kitchen)
+
+- **Food gets eaten.** Drop food on someone and they take a bite; tap it for more. Three bites finish it, leaving crumbs, a core, a bone or a dirty plate. Tap scraps to clear them away.
+- **Food that's gone is free again.** It's back in the fridge (or the pantry) the next time you open the buddy home.
+- **Things cook.** Shut food in the oven, tap the microwave, or put food on the frying pan. It dings when it's cooked, and burns if you leave it about 14 seconds. Nobody likes burnt food.
+- **Cups fill and pour.** Hold a cup under the tap for water, pour one cup or the teapot into an empty cup, or water the plant.
+- **Mix anything.** Drop up to five foods or drinks in the food bowl and tap it to stir: smoothies, sundaes, soup, stew and more. Odd mixes make silly goo.
+- **The dishwasher washes dishes.** Put empty plates, cups, bowls and pans in and tap it.
+- **Fewer words.** The captions and level tag are gone from the rooms, and one toy box button replaces the tabs along the bottom. "Room tips" in Settings brings the captions back. Screen reader labels stay.
+- **All the kitchen food and dishes are drawn** in the game's own style instead of emoji.
+- Opening a drawer keeps the same spot of the home in view.
+- No new APK needed: this one arrives by itself.
+
 ## 2026-12-22 (Sound)
 
 - **The app has sound effects on Android now.** Before this they only played in the browser. The Sound effects switch in Settings turns them all on and off.
