@@ -13,7 +13,7 @@ import {
 import { parseHomePart, type HomePart } from '@/utils/homeVisit';
 
 /** Bump when messages change shape, so phones on different builds say so instead of misbehaving. */
-export const PROTOCOL_VERSION = 12;
+export const PROTOCOL_VERSION = 13;
 
 /**
  * The oldest version that can still play matches with this one. v5 only added
@@ -88,6 +88,35 @@ export interface CarSpot {
   p: number;
   st?: boolean;
 }
+
+/**
+ * The first version that shows friends on foot, at the pool and on the town streets (v13). It is a
+ * new message type that older phones ignore, so they can still visit; they just don't see it.
+ */
+export const FOOT_VERSION = 13;
+
+/** Someone out on foot: where they are or are heading (0 to 1, see utils/outside.ts), and how. */
+export interface FootStep {
+  /** The buddy (emoji or "@key"); left out for the player. */
+  b?: string;
+  x: number;
+  y: number;
+  /** On their own feet, carried by a finger, down the slide, or off the board (with which trick). */
+  a: FootAct;
+  /** Goes up with everything new they do. */
+  n: number;
+  /** The float they sit in. */
+  f?: string;
+}
+export type FootAct = 'go' | 'held' | 'slide' | 'flip' | 'bomb' | 'twoFlips';
+const FOOT_ACTS: readonly string[] = ['go', 'held', 'slide', 'flip', 'bomb', 'twoFlips'];
+
+/** A player and their buddies out on foot: at the pool or on one of the streets, or nowhere (null). */
+export interface OnFoot {
+  at: 'pool' | 'school' | 'bakery' | 'home' | 'park' | null;
+  who: FootStep[];
+}
+const FOOT_PLACES: readonly unknown[] = ['pool', 'school', 'bakery', 'home', 'park', null];
 
 /** Chalk colors on the school board; 0 is the eraser (it draws in the board's own green). */
 export const CHALK_COLORS = ['#2F5D46', '#FFFFFF', '#FFF176', '#F48FB1', '#81D4FA', '#FFB74D'] as const;
@@ -221,7 +250,9 @@ export type GameMessage =
   /** Town (v11): where a car is. Guests send their own (no id); the host passes it on with the sender's id. */
   | { type: 'car'; id?: string; car: CarSpot }
   /** Town (v11): a honk at player `to`. The host passes it on, saying who it is `from`. */
-  | { type: 'honk'; to: string; from?: string };
+  | { type: 'honk'; to: string; from?: string }
+  /** Town (v13): a player and their buddies on foot. Guests send their own (no id); the host passes it on with the sender's id. */
+  | { type: 'foot'; id?: string; foot: OnFoot };
 
 export function encodeMessage(message: GameMessage): string {
   return JSON.stringify(message);
@@ -397,9 +428,23 @@ export function parseMessage(text: string): GameMessage | null {
     }
     case 'honk':
       return isId(m.to) ? { type: 'honk', to: m.to, ...(isId(m.from) ? { from: m.from } : {}) } : null;
+    case 'foot': {
+      const f = m.foot as Record<string, unknown> | undefined;
+      if (!f || !FOOT_PLACES.includes(f.at) || !Array.isArray(f.who)) return null;
+      const who = f.who.slice(0, MAX_BUDDIES + 1).map(parseFootStep);
+      if (!who.every((s) => s !== null)) return null;
+      return { type: 'foot', ...(isId(m.id) ? { id: m.id } : {}), foot: { at: f.at as OnFoot['at'], who: who as FootStep[] } };
+    }
     default:
       return null;
   }
+}
+
+function parseFootStep(raw: unknown): FootStep | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const s = raw as Record<string, unknown>;
+  if (!isUnit(s.x) || !isUnit(s.y) || !isInt(s.n) || !FOOT_ACTS.includes(s.a as string)) return null;
+  return { ...(isId(s.b) ? { b: s.b.slice(0, 16) } : {}), x: s.x, y: s.y, a: s.a as FootAct, n: s.n, ...(isId(s.f) ? { f: s.f.slice(0, 16) } : {}) };
 }
 
 /** One easel action from a friend, or null when it doesn't make sense. */
