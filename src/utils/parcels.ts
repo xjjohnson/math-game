@@ -82,7 +82,7 @@ export function openParcel(profile: Profile, key: string, spot: { x: number; y: 
       profile: { ...opened, wardrobe: [...profile.wardrobe, w.id], outfits: { ...profile.outfits, [buddyId]: { ...outfit, [w.slot]: w.id } } },
     };
   }
-  const has = new Set(profile.room.things.map((t) => t.itemId));
+  const has = new Set(profile.room.things.filter((t) => !t.borrowed).map((t) => t.itemId));
   const all = parcelThings(month);
   // Someone with nothing to eat gets food first, so there's something to play with in the kitchen.
   const hungry = ![...has].some((id) => id in FOODS);

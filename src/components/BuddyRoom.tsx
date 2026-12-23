@@ -48,9 +48,10 @@ import {
   PICTURE_ITEM,
   BUDDY_SIZE,
 } from '@/constants/room';
+import { townEmoji } from '@/constants/townItems';
 import type { Mood } from '@/components/PersonFigure';
 import { SCENERY } from '@/components/townDrawings';
-import { Drawing } from '@/components/TownThing';
+import { Drawing, TownThing } from '@/components/TownThing';
 import { buddyTall } from '@/constants/sizes';
 import { findWearable, type PersonLook } from '@/constants/wardrobe';
 import type { BuddySpot, HouseRoom, Outfit, Room, RoomThing } from '@/types';
@@ -2287,6 +2288,8 @@ const PieceItem = memo(function PieceItem({
                 <Candle width={piece.width} height={piece.height} wax={piece.item.candle} lit={lit} seed={piece.key} />
               ) : piece.thing && piece.item && isKitchenThing(piece.item.id) ? (
                 <FoodItem thing={piece.thing} width={piece.width} height={piece.height} />
+              ) : piece.item && townEmoji(piece.item.id) ? (
+                <TownThing value={townEmoji(piece.item.id)!} size={Math.min(piece.width, piece.height)} />
               ) : hasDrawing(piece.item?.id) && piece.item ? (
                 <DrawnItem id={piece.item.id} width={piece.width} height={piece.height} />
               ) : (

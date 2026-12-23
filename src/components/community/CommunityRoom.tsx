@@ -21,9 +21,17 @@ import { BookReader } from '@/components/community/BookReader';
 import { Easel } from '@/components/community/Easel';
 import { FLOOR, Interior } from '@/components/community/Interiors';
 import { Bob, Busy, Glide, Lively, Swing, Wallow, useTimesOn } from '@/components/Motion';
+import { Backpack } from '@/components/Backpack';
+import { ItemPicture } from '@/components/ItemPicture';
+import { PopIn } from '@/components/PopIn';
+import { BUDDY_SIZE, findRoomItem, type RoomItem } from '@/constants/room';
+import type { RoomThing } from '@/types';
+import { bagThings } from '@/utils/backpack';
+import { FOODS } from '@/utils/kitchen';
 import { ACCESSORIES, GLASSES } from '@/components/VisitPanel';
 import { townSession, useTownState, WAVE_MS } from '@/services/townSession';
-import { useActiveProfile } from '@/store/profiles';
+import { useDropBox } from '@/hooks/useDropBox';
+import { useActiveProfile, useProfiles } from '@/store/profiles';
 import { useSettings } from '@/store/settings';
 import { bump, speakText } from '@/utils/feedback';
 import { playSound } from '@/utils/soundEffects';
@@ -158,12 +166,16 @@ interface Props {
 type Piece =
   | { key: string; kind: 'person'; person: TownPerson; spot: Spot; figure: FigureLook }
   | { key: string; kind: 'pal'; person: TownPerson; spot: Spot; figure: FigureLook; size: number }
+  | { key: string; kind: 'mine'; thing: RoomThing; item: RoomItem; spot: Spot; size: number }
   | { key: string; kind: 'prop'; prop: PropDef; spot: Spot; baked: boolean; shown: string; badge?: string; caption?: string; batter?: boolean };
 
 /** Lolo the axolotl's size in a town building, as a share of the room's height. */
 const LOLO_SIZE = 0.1;
 /** The tallest a buddy hanging off the bakery's mixer is drawn, as a share of the room's height. */
 const MIXER_HANG_TALL = 0.15;
+
+/** Your own things out of the backpack are pieces too, on this phone only: friends don't see them. */
+const MINE = 'mine:';
 
 /** How big a room thing is drawn, compared with the usual size. */
 const scaleOf = (prop: PropDef): number => prop.scale ?? (prop.big ? 1.4 : 1);
@@ -190,6 +202,16 @@ export function CommunityRoom({ place, onDoor, onExit }: Props) {
   /** Farm: what an animal just said ("Moo!", "Yum!") and when, shown over its head on this phone. */
   const [said, setSaid] = useState<Record<string, { text: string; at: number }>>({});
   const scroller = useRef<ScrollViewInstance>(null);
+  // The backpack: where the things taken out of it are. They stay packed, so walking out of the
+  // building with something still on the floor just means it's back in the bag.
+  const { borrowThing, returnBorrowed } = useProfiles();
+  const bag = useDropBox();
+  const [bagNews, setBagNews] = useState({ n: 0, ok: true });
+  const [outSpots, setOutSpots] = useState<Record<string, Spot>>({});
+  const playerId = profile?.id;
+  useEffect(() => {
+    if (playerId) returnBorrowed(playerId);
+  }, [playerId, returnBorrowed]);
 
   const visiting = status !== 'off';
   const inside = isInside(place);
@@ -225,6 +247,11 @@ export function CommunityRoom({ place, onDoor, onExit }: Props) {
     put(id, x, y);
   };
   const put = (id: string, x: number, y: number) => {
+    if (id.startsWith(MINE)) {
+      // Only while it's out: the last bit of a drag onto the backpack doesn't take it out again.
+      setOutSpots((s) => (s[id.slice(MINE.length)] ? { ...s, [id.slice(MINE.length)]: { x, y } } : s));
+      return;
+    }
     // People and buddies start fresh each time; things in the rooms stay where they were put,
     // even when the visit restarts (a phone left alone keeps looking again and again).
     if (id.startsWith('~')) remember(id, { x, y }, true);
@@ -460,12 +487,41 @@ export function CommunityRoom({ place, onDoor, onExit }: Props) {
     return undefined;
   };
 
+  // Into the backpack: your own thing goes back in; a town thing is borrowed until tonight.
+  const inBag = bagThings(profile);
+  const canBorrow = (prop: PropDef) => !prop.says && !prop.big && !prop.bowl && !prop.eggBasket;
+  const overBag = (at: At) => bag.hit(at.pageX, at.pageY);
+  const tellBag = (ok: boolean) => {
+    setBagNews((b) => ({ n: b.n + 1, ok }));
+    playSound(ok ? 'zip' : 'boing');
+  };
+  const borrow = (piece: Extract<Piece, { kind: 'prop' }>) => {
+    if (!profile) return;
+    const { ok } = canBorrow(piece.prop) ? borrowThing(profile.id, piece.shown) : { ok: false };
+    tellBag(ok);
+    // A treat you baked is one of a kind: it leaves the rack.
+    if (ok && piece.prop.made !== undefined) move(switchPieceId('bakery', madeSwitch(piece.prop.made)), 0, 0);
+  };
+  const unpack = (key: string) => {
+    if (!w || !inside) return;
+    // Out it hops, onto the floor in the middle of the screen.
+    const n = Object.keys(outSpots).length;
+    const x = (touch.scrolled() + w * (0.4 + (n % 3) * 0.1)) / roomW;
+    setOutSpots((s) => ({ ...s, [key]: settle(place as InsidePlace, {}, x, 0.74 + (n % 2) * 0.05) }));
+  };
+
   /** People and buddies stand as tall as the size chart says, next to a grown-up `token` high. */
   const sizeOf = (figure: FigureLook) => Math.round(token * figureTall(figure));
   const propSize = Math.round(token * THING_TALL);
   /** Everything in the room: things, people, and the buddies they brought, sorted so nearer things draw on top. */
   const pieces: Piece[] = [
     ...props,
+    ...inBag.flatMap((thing): Piece[] => {
+      const spot = outSpots[thing.key];
+      const item = findRoomItem(thing.itemId);
+      if (!spot || !item || !inside) return [];
+      return [{ key: MINE + thing.key, kind: 'mine', thing, item, spot, size: Math.round((token * item.size) / BUDDY_SIZE) }];
+    }),
     ...here.flatMap((p, i) => {
       const spot = standSpot(spotsNow[p.id], i, inside, here.length, park);
       // Your own buddies look just like they do at home (clothes, hair); a friend's in their own colors.
@@ -509,7 +565,7 @@ export function CommunityRoom({ place, onDoor, onExit }: Props) {
   }, [helperStarts, bowlMask, bowlSpot.x, bowlSpot.y]);
 
   // The park's playground: who is on which swing, and where someone dropped there ends up.
-  const rideOf = (piece: Piece): Ride | null => (park && piece.kind !== 'prop' ? rideAt(piece.spot) : null);
+  const rideOf = (piece: Piece): Ride | null => (park && (piece.kind === 'person' || piece.kind === 'pal') ? rideAt(piece.spot) : null);
   const seats = pieces.map((p) => ({ key: p.key, ride: rideOf(p) }));
   const riding = seats.flatMap(({ ride }) => (ride?.kind === 'swing' ? [ride.seat] : []));
   /** For a person or buddy: how it is carried and where it lands in the park (on the floor anywhere else). */
@@ -558,6 +614,25 @@ export function CommunityRoom({ place, onDoor, onExit }: Props) {
           ...playground(piece.key),
         };
       }
+      if (piece.kind === 'mine') {
+        const box = Math.max(48, piece.size * 1.25);
+        const food = { food: piece.item.id in FOODS } as PropDef;
+        return {
+          key: piece.key,
+          enabled: true,
+          spot: piece.spot,
+          box: { left: x - box / 2, top: y - box + piece.size * 0.1, width: box, height: box },
+          fit: inRoom,
+          // An animal has a taste, and the rest is still yours.
+          land: (s) => settle(place as InsidePlace, {}, s.x, s.y),
+          onDrop: (s, at) => {
+            if (overBag(at)) {
+              setOutSpots(({ [piece.thing.key]: _gone, ...rest }) => rest);
+              tellBag(true);
+            } else dropFarm(food, s);
+          },
+        };
+      }
       const size = propSize * scaleOf(piece.prop);
       const box = size * 1.25;
       const prop = piece.prop;
@@ -568,12 +643,18 @@ export function CommunityRoom({ place, onDoor, onExit }: Props) {
         spot: piece.spot,
         box: { left: x - box / 2, top: y - box + size * 0.1, width: box, height: box },
         fit: inRoom,
-        land: (s) => {
+        land: (s, finger) => {
+          // Borrowed (or too big to), and there's one here again for the next person.
+          if (overBag(finger)) return canBorrow(prop) ? { x: prop.x, y: prop.y } : piece.spot;
           if (intoBowl(prop, s) || intoBasket(prop, s) || fedAnimal(prop, s)) return { x: prop.x, y: prop.y };
           const at = settle(place as InsidePlace, prop, s.x, s.y);
           return prop.bowl && onMixer(at) ? { ...at, x: MIXER_MIDDLE } : at;
         },
-        onDrop: prop.ingredient !== undefined ? (s) => dropIngredient(prop, s) : prop.egg || prop.food ? (s) => dropFarm(prop, s) : undefined,
+        onDrop: (s, at) => {
+          if (overBag(at)) borrow(piece);
+          else if (prop.ingredient !== undefined) dropIngredient(prop, s);
+          else if (prop.egg || prop.food) dropFarm(prop, s);
+        },
         onTap: tapProp(prop),
       };
     })
@@ -634,6 +715,8 @@ export function CommunityRoom({ place, onDoor, onExit }: Props) {
                   h={h}
                   size={piece.size}
                 />
+              ) : piece.kind === 'mine' ? (
+                <Mine key={piece.key} item={piece.item} thing={piece.thing} spot={spot} lifted={!!held} w={roomW} h={h} size={piece.size} />
               ) : (
                 <Prop
                   key={piece.key}
@@ -662,6 +745,17 @@ export function CommunityRoom({ place, onDoor, onExit }: Props) {
           </View>
         </ScrollView>
       ) : null}
+      {inside && profile ? (
+        <Backpack
+          things={inBag.filter((t) => !outSpots[t.key])}
+          drop={bag}
+          news={bagNews}
+          round
+          ready={Object.keys(touch.dragAt).some((k) => k.startsWith(MINE) || k.startsWith('~'))}
+          onTakeOut={unpack}
+          style={styles.bag}
+        />
+      ) : null}
       <Easel visible={painting} onClose={() => setPainting(false)} />
       <BookReader book={reading ? bookAt(reading.book) : null} cover={reading?.cover} onClose={() => setReading(null)} />
     </View>
@@ -681,6 +775,12 @@ interface Box {
   height: number;
 }
 
+/** Where the finger is on the screen. */
+interface At {
+  pageX: number;
+  pageY: number;
+}
+
 /** Something in the room a finger can pick up. */
 interface Grab {
   key: string;
@@ -692,9 +792,9 @@ interface Grab {
   /** Keeps it in bounds while it's carried (people stay on the floor). */
   fit: (s: Spot) => Spot;
   /** Where it ends up when let go (things drop onto a shelf). */
-  land?: (s: Spot) => Spot;
+  land?: (s: Spot, at: At) => Spot;
   /** Called with the spot it was let go at (before landing), just before it's sent; after a drag, not a tap. */
-  onDrop?: (s: Spot) => void;
+  onDrop?: (s: Spot, at: At) => void;
   onTap?: () => void;
   /** Someone with a voice: whose. */
   voice?: VoiceKind;
@@ -897,8 +997,8 @@ function useMultiTouch(args: TouchArgs) {
         bump('drop');
         playSound(t.grab.voice ? 'dropSoft' : 'drop');
         const held = spotOf(t);
-        const final = t.grab.land ? t.grab.land(held) : held;
-        t.grab.onDrop?.(held);
+        const final = t.grab.land ? t.grab.land(held, t) : held;
+        t.grab.onDrop?.(held, t);
         latest.current.move(t.grab.key, final.x, final.y);
       }
     }
@@ -933,7 +1033,10 @@ function useMultiTouch(args: TouchArgs) {
     scrollX.current = e.nativeEvent.contentOffset.x;
   };
 
-  return { frameRef, measure, handlers, dragAt, holding, onScroll };
+  /** How far along the room the screen is, in points. */
+  const scrolled = () => scrollX.current;
+
+  return { frameRef, measure, handlers, dragAt, holding, onScroll, scrolled };
 }
 
 interface PersonProps {
@@ -1297,8 +1400,31 @@ function PropImpl({ prop, shown, badge, caption, batter, said, splash, spot: at,
   );
 }
 
+/** One of your own things out of the backpack. */
+const Mine = memo(function Mine({ item, thing, spot, lifted, w, h, size }: { item: RoomItem; thing: RoomThing; spot: Spot; lifted: boolean; w: number; h: number; size: number }) {
+  const box = size * 1.25;
+  return (
+    <Glide
+      accessibilityLabel={`Your ${item.name.toLowerCase()}. Drag to move, or drop it on the backpack.`}
+      left={spot.x * w - box / 2}
+      top={spot.y * h - box + size * 0.1}
+      instant={lifted}
+      walk={false}
+      land
+      grow={lifted ? 1.12 : 1}
+      style={[styles.prop, { width: box, height: box }, lifted && styles.raised]}
+    >
+      <PopIn style={{ marginBottom: size * 0.065 }}>
+        <ItemPicture item={item} thing={thing} size={size * 1.1} />
+      </PopIn>
+    </Glide>
+  );
+});
+
 const styles = StyleSheet.create({
   fill: { flex: 1, overflow: 'hidden' },
+  // Above the buttons along the bottom, and far enough in that carrying something there doesn't slide the room.
+  bag: { position: 'absolute', right: 44, bottom: 84 },
   layer: { position: 'absolute', left: 0, top: 0 },
   person: { position: 'absolute', alignItems: 'center' },
   prop: { position: 'absolute', alignItems: 'center', justifyContent: 'flex-end' },

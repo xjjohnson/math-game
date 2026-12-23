@@ -241,6 +241,8 @@ export function restock(profile: Profile): Profile {
   const things = profile.room.things.map((t): RoomThing => {
     if (!spent(t)) return t;
     const fresh: RoomThing = { key: t.key, itemId: t.itemId, placed: t.placed, x: t.x, y: t.y };
+    if (t.packed) fresh.packed = true;
+    if (t.borrowed) fresh.borrowed = t.borrowed;
     if (!t.placed) return fresh;
     const free = spot();
     // Everything is full: it's fresh again right where it was.

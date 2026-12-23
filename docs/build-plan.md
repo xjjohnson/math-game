@@ -222,7 +222,7 @@ Phases 1-6 deliver a complete single-player game before any native Bluetooth wor
 - [x] Parcels after finished rounds, waiting at the front door, up to three a day (update 3)
 - [x] Living characters: bending knees and elbows, looking, reaching, waving and wandering (update 4)
 - [x] One art style: drawn home and town things, drawn animal heads with feelings, a whole player on the first screen, one size chart (update 5)
-- [ ] One world: the street as the home screen, and a backpack (update 6)
+- [x] One world: the street as the home screen, a backpack, and a Simple home switch (update 6)
 
 ### Answer input
 - [ ] Multiple choice buttons for younger kids, number pad for older, chosen per profile (Phase 3)

@@ -66,11 +66,12 @@ export function BuddyFigure({ value, size, fur, belly, dressed, gift, wave, mood
   const footH = s * 0.08;
   const armW = s * 0.12;
   const armH = s * 0.24;
-  const armTop = bodyTop + s * 0.06;
+  // Low enough on the round body that a waving arm still joins it.
+  const armTop = bodyTop + s * 0.1;
   const paw = armW * 1.25;
   const armBoxW = paw + line * 2;
   const armBoxH = armH + paw * 0.3;
-  const shoulder = { x: bodyW / 2 - armW * 0.3, y: armTop - s };
+  const shoulder = { x: bodyW / 2 - armW * 0.55, y: armTop - s };
   const armBends = {
     left: useArm(-1, pose, undefined, watching, { x: -shoulder.x, y: shoulder.y }, s * 1.1),
     right: useArm(1, pose, wave, watching, shoulder, s * 1.1),
@@ -85,7 +86,7 @@ export function BuddyFigure({ value, size, fur, belly, dressed, gift, wave, mood
 
   const arm = (side: number) => {
     const mid = armBoxW / 2;
-    const left = side < 0 ? s / 2 - bodyW / 2 + armW * 0.3 - armBoxW / 2 : s / 2 + bodyW / 2 - armW * 0.3 - armBoxW / 2;
+    const left = side < 0 ? s / 2 - bodyW / 2 + armW * 0.55 - armBoxW / 2 : s / 2 + bodyW / 2 - armW * 0.55 - armBoxW / 2;
     const handY = armH - paw * 0.25;
     return (
       <Animated.View

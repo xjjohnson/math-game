@@ -1,5 +1,17 @@
 # Change log
 
+## 2026-12-23 (One world)
+
+- **The first screen is your street.** You and your buddies are outside your house. Tap the door (or carry someone to it) to go in, and tap the car to go to town. Tap someone and they hop and wave.
+- **Play and the daily challenge are still one tap away,** along the bottom, with Friends, Learn and tricky ones beside them.
+- **A backpack goes between home and town.** Drop small things on it, then tap it to take them out. It holds six.
+- **What you own is never lost.** Things left on the floor in town are back in the bag when you leave. Only your own tablet shows them, not a friend's.
+- **Town things are borrowed for the day.** Bring home a library book or a cake you baked; they go back overnight (marked with a moon in the bag), so the shop is still where things to keep come from. Animals and big things stay in town.
+- **Simple home** in Settings brings back the screen with buttons, for each player. Players in 6th grade and up start with it on.
+- Waving animals' arms now stay joined to their bodies.
+- Coins, stars, prices, lessons and saved players are the same.
+- No new APK needed: this one arrives by itself.
+
 ## 2026-12-23 (One art style)
 
 - **Everything you can pick up is drawn now.** The last 53 emoji things for the home, and everything in the school, shop, bakery, library, park and farm, have their own pictures with the same outline as the people.

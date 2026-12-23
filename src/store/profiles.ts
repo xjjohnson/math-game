@@ -46,6 +46,7 @@ import type { PersonLook } from '@/constants/wardrobe';
 import type { RoomKind } from '@/constants/room';
 import { createRng, randomSeed } from '@/utils/seededRandom';
 import { openParcel, type OpenResult } from '@/utils/parcels';
+import { borrowThing, packThing, returnBorrowed, type PackResult } from '@/utils/backpack';
 import { kitchenAct, restock, type KitchenAct } from '@/utils/kitchen';
 
 function emptyStats(): Profile['stats'] {
@@ -140,6 +141,14 @@ interface ProfilesState {
   openParcel: (id: string, spot: { x: number; y: number }) => OpenResult;
   /** Puts eaten food back in the fridge, free. */
   restock: (id: string) => void;
+  /** Puts a home thing into the backpack. */
+  packThing: (id: string, key: string) => PackResult;
+  /** Puts a town thing into the backpack, borrowed for the day. */
+  borrowThing: (id: string, emoji: string) => PackResult;
+  /** Sends town things borrowed on an earlier day back. */
+  returnBorrowed: (id: string) => void;
+  /** Turns the plain first screen on or off for this player. */
+  setSimpleHome: (id: string, on: boolean) => void;
   setPlaced: (id: string, key: string, placed: boolean, area: number, at?: number) => void;
   paintRoom: (id: string, part: 'wall' | 'floor', color: number, area: number) => void;
   /** Hangs a picture from the School easel in the buddies' home. */
@@ -301,6 +310,22 @@ export const useProfiles = create<ProfilesState>()(
         })),
       kitchen: (id, act) => set((s) => ({ profiles: s.profiles.map((p) => (p.id === id ? kitchenAct(p, act) : p)) })),
       restock: (id) => set((s) => ({ profiles: s.profiles.map((p) => (p.id === id ? restock(p) : p)) })),
+      packThing: (id, key) => {
+        const current = get().profiles.find((p) => p.id === id);
+        if (!current) return { ok: false, reason: 'unknown' };
+        const result = packThing(current, key);
+        if (result.ok) set((s) => ({ profiles: s.profiles.map((p) => (p.id === id ? result.profile : p)) }));
+        return result;
+      },
+      borrowThing: (id, emoji) => {
+        const current = get().profiles.find((p) => p.id === id);
+        if (!current) return { ok: false, reason: 'unknown' };
+        const result = borrowThing(current, emoji, newId(), dateKey());
+        if (result.ok) set((s) => ({ profiles: s.profiles.map((p) => (p.id === id ? result.profile : p)) }));
+        return result;
+      },
+      returnBorrowed: (id) => set((s) => ({ profiles: s.profiles.map((p) => (p.id === id ? returnBorrowed(p, dateKey()) : p)) })),
+      setSimpleHome: (id, on) => set((s) => ({ profiles: s.profiles.map((p) => (p.id === id ? { ...p, simpleHome: on } : p)) })),
       hangPicture: (id, pictureId) => {
         const current = get().profiles.find((p) => p.id === id);
         if (!current) return 'full';

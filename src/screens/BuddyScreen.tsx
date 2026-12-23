@@ -11,15 +11,14 @@ import { HouseMap, peekRooms, RoomPill } from '@/components/HouseMap';
 import { ChoiceButtons } from '@/components/ChoiceButtons';
 import { INK } from '@/constants/artStyle';
 import { GridPaper, NewDot, panelFace, pillFace, roundFace, TAB_TINTS } from '@/components/Chrome';
-import { DrawnItem, hasDrawing } from '@/components/DrawnItem';
-import { Furniture } from '@/components/Furniture';
-import { PrintedToy, Printer3D, type PrintJob } from '@/components/Printer3D';
+import { ItemPicture } from '@/components/ItemPicture';
+import type { PrintJob } from '@/components/Printer3D';
 import { PrinterPanel } from '@/components/PrinterPanel';
-import { BlanketFort } from '@/components/BlanketFort';
+import { Backpack } from '@/components/Backpack';
 import { FortPanel } from '@/components/FortPanel';
 import { FORT_EXTRAS, FORT_ITEM, isFort, parseFortId } from '@/constants/fort';
 import { hasFortExtra, nextFortExtra } from '@/utils/fort';
-import { parsePrintId, printId, PRINT_MS, PRINTER_ITEM, SPOOL_PRICE, findFilament, type FilamentId, type PrintToyId } from '@/constants/printer';
+import { printId, PRINT_MS, PRINTER_ITEM, SPOOL_PRICE, findFilament, type FilamentId, type PrintToyId } from '@/constants/printer';
 import { Confetti, Picked, SlideIn } from '@/components/Motion';
 import { PopIn } from '@/components/PopIn';
 import { Screen } from '@/components/Screen';
@@ -60,6 +59,7 @@ import {
 } from '@/constants/wardrobe';
 import { colors, fontSizes, radius, spacing } from '@/constants/theme';
 import { usePictures } from '@/store/paintings';
+import { useDropBox } from '@/hooks/useDropBox';
 import { useActiveProfile, useProfiles } from '@/store/profiles';
 import type { Picture } from '@/utils/easel';
 import { useSettings } from '@/store/settings';
@@ -84,6 +84,7 @@ import { homeBuddiesOf } from '@/utils/homeVisit';
 import { generate } from '@/utils/mathEngine';
 import { BUDDY_KEY, buddiesHome, canRemoveRoom, FIXTURE_KEY, nextRoomPrice, roomName, thingLimit } from '@/utils/room';
 import { giftName, parcelsWaiting } from '@/utils/parcels';
+import { bagThings } from '@/utils/backpack';
 import { tastesBad, DISHES } from '@/utils/kitchen';
 import { createRng, pick, randomSeed } from '@/utils/seededRandom';
 import { owns } from '@/utils/shop';
@@ -149,7 +150,7 @@ export function BuddyScreen() {
   }, [savedPictures]);
   const { careForBuddy, equip, buyRoomItem, buildHomeRoom, renameHomeRoom, removeHomeRoom, moveInRoom, moveHomeRoom, setPlaced, paintRoom, setBuddyHome, wear, undress, setLook, setMood, takeOff, moveWearable } =
     useProfiles();
-  const { kitchen, restock, openParcel } = useProfiles();
+  const { kitchen, restock, openParcel, packThing, returnBorrowed } = useProfiles();
   const { buyFilament, printToy, recordPrinterCheck, setFortBlanket, claimTreeHouseCoins } = useProfiles();
   /** A folded blanket fort being set up (its thing key), and a built one open to play inside. */
   const [fortSetup, setFortSetup] = useState<string | null>(null);
@@ -160,6 +161,9 @@ export function BuddyScreen() {
   /** A print in progress: the toy is already in the room, hidden until the printer finishes it. */
   const [printing, setPrinting] = useState<{ printerKey: string; toyKey: string; job: PrintJob } | null>(null);
   const printTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** The backpack, for taking things to town and back. */
+  const bag = useDropBox();
+  const [bagNews, setBagNews] = useState({ n: 0, ok: true });
   const insets = useSafeAreaInsets();
   const homeTips = useSettings((s) => s.homeTips);
   const [line, setLine] = useState<string | null>(
@@ -201,11 +205,13 @@ export function BuddyScreen() {
     [],
   );
 
-  // Food that was eaten last time is back in the fridge.
+  // Food that was eaten last time is back in the fridge, and yesterday's town things have gone back.
   const playerId = profile?.id;
   useEffect(() => {
-    if (playerId) restock(playerId);
-  }, [playerId, restock]);
+    if (!playerId) return;
+    returnBorrowed(playerId);
+    restock(playerId);
+  }, [playerId, restock, returnBorrowed]);
 
   /** Shows `steps` of faces on a buddy one after another (each for its ms), then its own face again. */
   const feel = (buddyId: string, ...steps: [Mood, number][]) => {
@@ -451,6 +457,16 @@ export function BuddyScreen() {
           area={here}
           findBuddy={findBuddy}
           onDropAway={(key, pageX, pageY) => {
+            if (!tab && !game && !key.startsWith(BUDDY_KEY) && bag.hit(pageX, pageY)) {
+              const what = sendName(key);
+              const result = packThing(profile.id, key);
+              setBagNews((b) => ({ n: b.n + 1, ok: result.ok }));
+              playSound(result.ok ? 'zip' : 'boing');
+              if (result.ok) say(`The ${what} is in the backpack.`);
+              else if (result.reason === 'full') say('The backpack is full! Tap it to take something out.');
+              else say(`The ${what} is too big for the backpack.`);
+              return result.ok;
+            }
             const b = pillBox.current;
             if (!b || pageX < b.x - 8 || pageX > b.x + b.w + 8 || pageY < b.y - 8 || pageY > b.y + b.h + 8) return false;
             setTab(null);
@@ -812,7 +828,7 @@ export function BuddyScreen() {
             ) : null}
             {!game && !printerKey && !fortSetup && tab === 'toys' ? (
               <ToyDrawer
-                stored={profile.room.things.filter((t) => !t.placed)}
+                stored={profile.room.things.filter((t) => !t.placed && !t.packed)}
                 areaName={areaName}
                 onTakeOut={(key) => setPlaced(profile.id, key, true, here, viewAt.current)}
               />
@@ -843,7 +859,16 @@ export function BuddyScreen() {
             ) : null}
           </SlideIn>
         ) : (
-          <View style={styles.toyBox}>
+          <View style={styles.toyBox} pointerEvents="box-none">
+            <Backpack
+              things={bagThings(profile)}
+              drop={bag}
+              news={bagNews}
+              onTakeOut={(key) => {
+                setPlaced(profile.id, key, true, here, viewAt.current);
+                say(`${sendName(key, true)} is out of the backpack.`);
+              }}
+            />
             <ToyBox
               dot={careWaiting}
               onPress={() => {
@@ -1337,19 +1362,6 @@ function ShopDrawer({ coins, month, areaId, roomTitle, full, onBuy }: ShopDrawer
   );
 }
 
-/** An emoji, or a small drawing for furniture without one. */
-function ItemPicture({ item }: { item: RoomItem }) {
-  if (item.id === PRINTER_ITEM) return <Printer3D width={40} height={44} job={null} />;
-  if (isFort(item.id)) return <BlanketFort width={48} height={34} blanket={parseFortId(item.id)?.id ?? 'stars'} />;
-  const print = parsePrintId(item.id);
-  if (print) return <PrintedToy toy={print.toy.id} filament={print.filament.id} width={40} height={40} />;
-  if (hasDrawing(item.id)) return <DrawnItem id={item.id} width={40} height={40} />;
-  if (!item.draw) return <Sticker value={item.emoji} size={32} />;
-  const height = 30;
-  const width = Math.min(52, height * (item.wide ?? 1));
-  return <Furniture shape={item.draw} width={width} height={Math.min(height, width / (item.wide ?? 1))} />;
-}
-
 function ToyDrawer({ stored, areaName, onTakeOut }: { stored: RoomThing[]; areaName: string; onTakeOut: (key: string) => void }) {
   return (
     <>
@@ -1598,7 +1610,7 @@ const styles = StyleSheet.create({
   },
   fill: { height: '100%', backgroundColor: '#F06292' },
   drawerLine: { fontSize: 17, fontWeight: '900', color: colors.text, textAlign: 'center' },
-  toyBox: { position: 'absolute', right: spacing.sm, bottom: spacing.sm },
+  toyBox: { position: 'absolute', right: spacing.sm, bottom: spacing.sm, flexDirection: 'row', alignItems: 'flex-end', gap: spacing.md },
   hint: { fontSize: 15, fontWeight: '700', color: colors.textMuted, textAlign: 'center' },
   game: { gap: spacing.sm },
   problem: { fontSize: 40, fontWeight: '900', color: colors.text, textAlign: 'center' },

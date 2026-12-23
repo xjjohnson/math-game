@@ -9,7 +9,9 @@ import { BUILD_NUMBER } from '@/constants/build';
 import { colors, fontSizes, spacing, TAP_TARGET } from '@/constants/theme';
 import { useAppUpdate, type UpdateStatus } from '@/hooks/useAppUpdate';
 import { useOtaUpdate } from '@/hooks/useOtaUpdate';
+import { useActiveProfile, useProfiles } from '@/store/profiles';
 import { useSettings, type ReduceMotion, type Settings } from '@/store/settings';
+import { usesSimpleHome } from '@/utils/streetHome';
 
 type ToggleKey = Exclude<keyof Settings, 'reduceMotion' | 'coinPayout'>;
 
@@ -30,6 +32,8 @@ const MOTION_OPTIONS: { value: ReduceMotion; label: string }[] = [
 
 export function SettingsScreen() {
   const settings = useSettings();
+  const profile = useActiveProfile();
+  const setSimpleHome = useProfiles((s) => s.setSimpleHome);
 
   return (
     <Screen>
@@ -44,6 +48,17 @@ export function SettingsScreen() {
           />
         </View>
       ))}
+      {profile ? (
+        <View style={styles.row}>
+          <Text style={styles.label}>Simple home for {profile.name} (buttons instead of the street)</Text>
+          <Switch
+            value={usesSimpleHome(profile)}
+            onValueChange={(on) => setSimpleHome(profile.id, on)}
+            accessibilityLabel={`Simple home for ${profile.name}`}
+            trackColor={{ true: colors.correct, false: colors.disabled }}
+          />
+        </View>
+      ) : null}
       <OptionGroup
         label="Animations"
         value={settings.reduceMotion}
