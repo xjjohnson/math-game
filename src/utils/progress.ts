@@ -1,5 +1,6 @@
 import type { AnswerRecord, Difficulty, Profile } from '@/types';
 import { newBadges } from '@/utils/badges';
+import { deliverParcel } from '@/utils/parcels';
 import { roundRewards, type RoundRewards } from '@/utils/rewards';
 import { recordSkills } from '@/utils/skills/plan';
 import { updateMissed } from '@/utils/weakSpots';
@@ -15,6 +16,8 @@ export interface RoundResult {
   difficulty: Difficulty;
   /** Set when the round was the daily challenge. */
   dailyDate?: string;
+  /** How long the round took, to tell a real try from racing through on guesses. */
+  seconds?: number;
 }
 
 export interface RoundOutcome extends RoundRewards {
@@ -29,6 +32,8 @@ export interface RoundOutcome extends RoundRewards {
   newSkills: string[];
   /** Stars paid for those skills (included in the profile's stars, not in `stars`). */
   skillStars: number;
+  /** A parcel came to the front door. */
+  parcel: boolean;
 }
 
 /** Stars for each new skill learned. Stars show progress, so learning pays in stars. */
@@ -96,7 +101,8 @@ export function applyRound(
   });
 
   const withBadges: Profile = { ...updated, badges: [...updated.badges, ...earned] };
-  const { profile: withRewards } = grantStarRewards(withBadges);
+  const { profile: withStars } = grantStarRewards(withBadges);
+  const { profile: withRewards, delivered } = deliverParcel(withStars, round.history, today, round.seconds);
   return {
     profile: withRewards,
     outcome: {
@@ -108,6 +114,7 @@ export function applyRound(
       newStarLevels: levelsReached(profile.stars, updated.stars),
       newSkills: learned,
       skillStars,
+      parcel: delivered,
     },
   };
 }

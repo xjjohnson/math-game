@@ -81,6 +81,8 @@ function Round({ config: asked, onPlayAgain }: { config: GameConfig; onPlayAgain
   // The question help was opened on before answering (that answer doesn't count toward learning).
   const [helpedAt, setHelpedAt] = useState<number | null>(null);
   const saved = useRef(false);
+  /** When the round began, to tell a real try from racing through on guesses. */
+  const startedAt = useRef(Date.now());
 
   const asking = state.phase === 'question';
   const secondsLeft = useTimer(config.timer, asking, state.index, () => dispatch({ type: 'timeout' }));
@@ -127,6 +129,7 @@ function Round({ config: asked, onPlayAgain }: { config: GameConfig; onPlayAgain
       history: state.history,
       difficulty: config.difficulty,
       dailyDate: config.dailyDate,
+      seconds: Math.round((Date.now() - startedAt.current) / 1000),
     });
     setOutcome(result);
     if (result && isNotable(result)) playSound('reward');

@@ -8,6 +8,7 @@ import { LevelRow } from '@/components/LevelPicker';
 import { MatchOptions } from '@/components/MatchOptions';
 import { MonsterBar } from '@/components/MonsterBar';
 import { QuestionPanel } from '@/components/QuestionPanel';
+import { ParcelNote } from '@/components/Parcel';
 import { Screen } from '@/components/Screen';
 import { Sticker } from '@/components/Sticker';
 import { stickerText } from '@/constants/art';
@@ -143,6 +144,10 @@ function Game({ start, onAgain }: { start: PassState; onAgain: () => void }) {
   const profiles = useProfiles((s) => s.profiles);
   const recordRound = useProfiles((s) => s.recordRound);
   const saved = useRef(false);
+  /** When the round began, to tell a real try from racing through on guesses. */
+  const startedAt = useRef(Date.now());
+  /** Players who got a parcel. */
+  const [parcels, setParcels] = useState<string[]>([]);
   const current = state.players[state.turn];
   const scores = passScores(state);
   // Who leads among the players who have finished their turn.
@@ -154,11 +159,16 @@ function Game({ start, onAgain }: { start: PassState; onAgain: () => void }) {
     if (state.phase !== 'finished' || saved.current) return;
     saved.current = true;
     playSound('reward');
+    // Everyone's turns took about as long as each other's, near enough for spotting guesses.
+    const seconds = Math.round((Date.now() - startedAt.current) / 1000 / state.players.length);
+    const lucky: string[] = [];
     state.players.forEach((p, i) => {
       if (!p.profileId) return;
       const key = `${state.team ? 'team' : 'pass'}:${state.operation}:g${p.level.grade}:${p.level.difficulty}`;
-      recordRound(p.profileId, multiplayerRound(key, state.histories[i], p.level.difficulty));
+      const outcome = recordRound(p.profileId, multiplayerRound(key, state.histories[i], p.level.difficulty, seconds));
+      if (outcome?.parcel) lucky.push(p.name);
     });
+    setParcels(lucky);
   }, [state, recordRound]);
 
   const monster = monsterFor(state.seed);
@@ -183,6 +193,7 @@ function Game({ start, onAgain }: { start: PassState; onAgain: () => void }) {
           ))}
         </View>
         <Text style={styles.note}>Players with a profile got coins for their right answers.</Text>
+        {parcels.length ? <ParcelNote hasBuddy names={parcels} /> : null}
         <BigButton label="Play again" color={colors.correct} onPress={onAgain} />
         <BigButton label="Home" outline onPress={() => router.dismissAll()} />
       </Screen>
@@ -212,6 +223,7 @@ function Game({ start, onAgain }: { start: PassState; onAgain: () => void }) {
           })}
         </View>
         <Text style={styles.note}>Players with a profile got coins for their right answers.</Text>
+        {parcels.length ? <ParcelNote hasBuddy names={parcels} /> : null}
         <BigButton label="Play again" color={colors.correct} onPress={onAgain} />
         <BigButton label="Home" outline onPress={() => router.dismissAll()} />
       </Screen>

@@ -142,7 +142,7 @@ Cross-platform interactive math learning game for kids (ages 5-15), React Native
 - Town cars: 100 stars (Number Ninja) gives every car a faster gear; the race car is fastest
 - Parent report: accuracy by operation (PIN area)
 
-- **Parcels (update 3, not built yet):** finished rounds deliver parcels, up to three a day. Coins and stars stay as they are.
+- **Parcels:** a finished round leaves a parcel at the buddy home's front door, up to three a day; tapping it unwraps a toy, food or something to wear. Wrong answers are fine, but racing through on guesses doesn't earn one. Coins and stars stay as they are
 
 ## Play feel standard
 
@@ -219,7 +219,8 @@ Phases 1-6 deliver a complete single-player game before any native Bluetooth wor
 - [x] Sound (update 1): 73 sounds made in code, a voice for each kind of character, small buzz on pick up and put down
 - [x] Working kitchen (update 2): food goes in three bites and leaves scraps or a dish, the oven, microwave and pan cook and burn, the tap and teapot fill cups, the bowl mixes any foods into 10 dishes, the dishwasher washes, and captions and the bottom tabs are out of the rooms (one toy box button)
 - [ ] Kid test after the kitchen. New rooms, buildings and shop items are on hold until it passes
-- [ ] Parcels, living characters, one art style, one world (updates 3 to 6)
+- [x] Parcels after finished rounds, waiting at the front door, up to three a day (update 3)
+- [ ] Living characters, one art style, one world (updates 4 to 6)
 
 ### Answer input
 - [ ] Multiple choice buttons for younger kids, number pad for older, chosen per profile (Phase 3)

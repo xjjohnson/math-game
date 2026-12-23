@@ -24,6 +24,7 @@ import { Furniture } from '@/components/Furniture';
 import { FramedPicture } from '@/components/PaintingView';
 import { Lamp } from '@/components/Lamp';
 import { Bob, Drifting, Flicker, FloatUp, Glide, Lively, Poof, Tumble, TUMBLE_MS, Rumble, Spin, Swing, type BounceKind } from '@/components/Motion';
+import { ParcelStack } from '@/components/Parcel';
 import { PopIn } from '@/components/PopIn';
 import { Sticker } from '@/components/Sticker';
 import { ApplianceView } from '@/components/Appliance';
@@ -171,6 +172,9 @@ interface Props {
   arriving?: ReadonlySet<string>;
   /** Pictures from the School easel hanging in the home, by thing key. A friend's home leaves them out (empty frames show). */
   pictures?: Record<string, Picture>;
+  /** Parcels waiting at the front door, and one being unwrapped: what's in it lands at the spot given. */
+  parcels?: number;
+  onOpenParcel?: (spot: { x: number; y: number }) => void;
   /** Something happened up in the tree house (or it was climbed into); `inside` are the buddies up there. */
   onTreeHouse?: (e: TreeHouseEvent, inside: string[]) => void;
   /** Today's coins are still in the tree house treasure chest. */
@@ -989,6 +993,11 @@ export function BuddyRoom(props: Props) {
     onTapAppliance?.(a, on, 0, inside);
   };
 
+  /** The doormat in front of the front door (or by the first room's wall, in a home without one), where parcels wait. */
+  const parcelSize = Math.round(size.unit * 0.17);
+  const door = drawnSpots.frontDoors[0] ? fixtureBox(drawnSpots.frontDoors[0].spot, size) : null;
+  const parcelSpot = props.parcels ? { x: door ? door.left + door.width / 2 : size.screen * 0.16, y: size.floorY + size.unit * 0.07 } : null;
+
   // Dragging: one responder takes every finger that lands on a piece, so two can be moved at once.
   /** A finger's spot across the whole home. */
   const toHome = (pageX: number, pageY: number) => ({
@@ -1354,6 +1363,21 @@ export function BuddyRoom(props: Props) {
             ))}
           </Flicker>
         ))}
+
+        {parcelSpot && nearX(parcelSpot.x) ? (
+          <ParcelStack
+            count={props.parcels ?? 0}
+            size={parcelSize}
+            left={parcelSpot.x - parcelSize / 2}
+            bottom={parcelSpot.y}
+            onOpen={() => {
+              playSound('poof');
+              pop(parcelSpot.x, parcelSpot.y - parcelSize, '✨');
+              // It lands beside the parcels, not under the next one.
+              props.onOpenParcel?.({ x: (parcelSpot.x + parcelSize * (1 + ((props.parcels ?? 0) % 3) * 0.8)) / size.areaWidth, y: (parcelSpot.y + size.unit * 0.04) / size.height });
+            }}
+          />
+        ) : null}
 
         {dressFx.map((f) => {
           // Drawn from where the buddy is now, so it stays on them if the home resizes.

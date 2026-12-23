@@ -142,6 +142,8 @@ export interface Profile {
   garage?: Garage;
   /** Local date ("YYYY-MM-DD") the tree house chest coins were last taken; missing means never. */
   treeHouseCoinsDay?: string;
+  /** Parcels from finished rounds (utils/parcels.ts): how many came on `day`, and how many wait to be opened. Missing before the first. */
+  parcels?: { day: string; earned: number; waiting: number };
   /** Lolo the hidden axolotl: the last day found, how many days found, and if a parent switched it off. Missing until first found. */
   axolotl?: AxolotlState;
 }

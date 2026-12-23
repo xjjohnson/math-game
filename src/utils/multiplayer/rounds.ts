@@ -5,7 +5,7 @@ import type { RoundResult } from '@/utils/progress';
  * A two-player game as a round for one player's profile, so it pays coins and
  * counts toward stats, streaks, badges and tricky facts like a solo round.
  */
-export function multiplayerRound(highScoreKey: string, history: AnswerRecord[], difficulty: Difficulty): RoundResult {
+export function multiplayerRound(highScoreKey: string, history: AnswerRecord[], difficulty: Difficulty, seconds?: number): RoundResult {
   let run = 0;
   let bestStreak = 0;
   for (const r of history) {
@@ -18,5 +18,6 @@ export function multiplayerRound(highScoreKey: string, history: AnswerRecord[], 
     bestStreak,
     history,
     difficulty,
+    seconds,
   };
 }
