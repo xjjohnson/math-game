@@ -49,6 +49,8 @@ function Sheet({ config: asked, onPlayAgain }: { config: GameConfig; onPlayAgain
   const [result, setResult] = useState<WorksheetResult | null>(null);
   const [outcome, setOutcome] = useState<RoundOutcome | null>(null);
 
+  /** When the round began, to tell a real try from racing through on guesses. */
+  const startedAt = useRef(Date.now());
   const scroll = useRef<ScrollViewInstance>(null);
   const rowY = useRef<number[]>([]);
   const blanks = entries.filter((e) => entryValue(e) === null).length;
@@ -80,6 +82,7 @@ function Sheet({ config: asked, onPlayAgain }: { config: GameConfig; onPlayAgain
       history: graded.history,
       difficulty: config.difficulty,
       dailyDate: config.dailyDate,
+      seconds: Math.round((Date.now() - startedAt.current) / 1000),
     });
     setOutcome(round);
     playSound(round && isNotable(round) ? 'reward' : 'correct');

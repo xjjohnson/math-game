@@ -9,6 +9,7 @@ import { MatchOptions } from '@/components/MatchOptions';
 import { MonsterBar } from '@/components/MonsterBar';
 import { OptionGroup } from '@/components/OptionGroup';
 import { QuestionPanel } from '@/components/QuestionPanel';
+import { ParcelNote } from '@/components/Parcel';
 import { Screen } from '@/components/Screen';
 import { TimerBar } from '@/components/TimerBar';
 import { stickerText } from '@/constants/art';
@@ -511,6 +512,9 @@ function Match({
   /** Relay: the card this phone just answered, kept on screen until its ✓ or ✗ has shown. */
   const [pending, setPending] = useState<number | null>(null);
   const saved = useRef(false);
+  /** When the round began, to tell a real try from racing through on guesses. */
+  const startedAt = useRef(Date.now());
+  const [parcel, setParcel] = useState(false);
   const over = isOver(match);
   const host = me === HOST_ID;
   const nameOf = (id: string | null) => players.find((p) => p.id === id)?.name ?? 'Someone';
@@ -527,7 +531,8 @@ function Match({
     playSound(outcomeFor(match) === 'won' ? 'reward' : 'wrong');
     const played = (setup.mode === 'relay' && setupLevel(setup)) || level;
     const key = `${setup.mode}:${setup.operation}:g${played.grade}:${played.difficulty}`;
-    recordRound(profile.id, multiplayerRound(key, history, played.difficulty));
+    const seconds = Math.round((Date.now() - startedAt.current) / 1000);
+    setParcel(!!recordRound(profile.id, multiplayerRound(key, history, played.difficulty, seconds))?.parcel);
   }, [over, match, profile, recordRound, setup, history, level]);
 
   if (over) {
@@ -565,6 +570,10 @@ function Match({
             );
           })}
         </View>
+        {parcel ? (
+          // Not a button here: going home would leave the others waiting.
+          <ParcelNote hasBuddy names={['you']} />
+        ) : null}
         {host ? (
           <BigButton label="Play again" color={colors.correct} onPress={onRematch} />
         ) : (

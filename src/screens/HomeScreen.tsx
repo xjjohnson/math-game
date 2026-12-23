@@ -8,6 +8,7 @@ import { Text } from '@/components/AppText';
 import { BigButton } from '@/components/BigButton';
 import { BuddyFace } from '@/components/BuddyFace';
 import { Lively } from '@/components/Motion';
+import { ParcelBox } from '@/components/Parcel';
 import { Screen } from '@/components/Screen';
 import { StarLevelCard } from '@/components/StarLevelCard';
 import { Sticker } from '@/components/Sticker';
@@ -19,6 +20,7 @@ import { useActiveProfile, useProfiles, useProfilesLoad } from '@/store/profiles
 import { buddyGift } from '@/utils/buddy';
 import { dateKey, dayStreak } from '@/utils/dates';
 import { DAILY_CHALLENGE_BONUS, DAILY_PASS, dailyChallengeConfig, SPEEDY_SECONDS } from '@/utils/rewards';
+import { parcelsWaiting } from '@/utils/parcels';
 import { randomSeed } from '@/utils/seededRandom';
 import { companionFor } from '@/utils/shop';
 import { reviewConfig } from '@/utils/weakSpots';
@@ -60,6 +62,7 @@ export function HomeScreen() {
   const avatarSize = wide ? 120 : 84;
   const buddySize = wide ? 80 : 56;
 
+  const parcels = parcelsWaiting(profile);
   const loloClue = profile ? clueFor(profile, today) : null;
   const loloFound = !!profile && foundToday(profile, today);
 
@@ -89,6 +92,13 @@ export function HomeScreen() {
               >
                 <Lively height={buddySize * 1.25} seed={companion.emoji} breathe bounce={hops} bounceKind="wiggle">
                   <BuddyFace value={companion.emoji} size={buddySize} gift={buddyGift(profile)} />
+                </Lively>
+              </Pressable>
+            ) : null}
+            {companion && parcels ? (
+              <Pressable onPress={() => router.push('/buddy')} accessibilityRole="button" accessibilityLabel={parcels === 1 ? 'A parcel is waiting' : `${parcels} parcels are waiting`}>
+                <Lively height={buddySize} seed="parcel" breathe>
+                  <ParcelBox size={buddySize} />
                 </Lively>
               </Pressable>
             ) : null}

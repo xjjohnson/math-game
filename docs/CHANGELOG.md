@@ -1,5 +1,14 @@
 # Change log
 
+## 2026-12-23 (Parcels)
+
+- **Finishing a round brings a parcel**, up to three a day for each player. It waits at the buddy home's front door until you open it, even on another day.
+- **Tap it and it shakes, then bursts open:** a toy, some food, or something to wear that goes straight on your buddy. Things you don't have yet come first, and a home with no food gets food.
+- **Wrong answers are fine.** Any finished round with at least five answers counts, on your own, on a worksheet or with friends. The exception is racing through on guesses: under about 2.5 seconds a question with less than half right.
+- **Nothing is taken over from the shop:** only things up to 40 coins come in parcels. Coins, stars and prices are the same.
+- **Burnt food is funny now:** a surprised face, then a silly one, instead of a cross one.
+- No new APK needed: this one arrives by itself.
+
 ## 2026-12-23 (Working kitchen)
 
 - **Food gets eaten.** Drop food on someone and they take a bite; tap it for more. Three bites finish it, leaving crumbs, a core, a bone or a dirty plate. Tap scraps to clear them away.

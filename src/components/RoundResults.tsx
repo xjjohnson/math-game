@@ -5,11 +5,13 @@ import { StyleSheet, View } from 'react-native';
 import { Text } from '@/components/AppText';
 import { BigButton } from '@/components/BigButton';
 import { Confetti } from '@/components/Motion';
+import { ParcelNote } from '@/components/Parcel';
 import { PopIn } from '@/components/PopIn';
 import { findItem } from '@/constants/shop';
 import { Screen } from '@/components/Screen';
 import { findBadge } from '@/constants/badges';
 import { colors, fontSizes, radius, spacing } from '@/constants/theme';
+import { useActiveProfile } from '@/store/profiles';
 import type { AnswerRecord } from '@/types';
 import { findSkill } from '@/utils/skills/catalog';
 import { SKILL_STARS, type RoundOutcome } from '@/utils/progress';
@@ -24,6 +26,7 @@ export interface RoundSummary {
 /** True when a round earned something worth the reward sound. */
 export function isNotable(outcome: RoundOutcome): boolean {
   return (
+    outcome.parcel ||
     outcome.dailyBonusCoins > 0 ||
     outcome.speedBonusStars > 0 ||
     outcome.weeklyBonusCoins > 0 ||
@@ -52,6 +55,7 @@ export function RoundResults({
   details?: ReactNode;
   onPlayAgain: () => void;
 }) {
+  const hasBuddy = useActiveProfile()?.equipped.companion != null;
   const right = summary.history.filter((r) => r.correct).length;
   const total = summary.history.length;
   const missed = summary.history.filter((r) => !r.correct);
@@ -127,6 +131,7 @@ export function RoundResults({
           })}
         </View>
       ) : null}
+      {outcome?.parcel ? <ParcelNote hasBuddy={hasBuddy} /> : null}
       <View style={styles.summary}>
         <Stat label="Right" value={`${right} / ${total}`} />
         <Stat label="Best streak" value={String(summary.bestStreak)} />

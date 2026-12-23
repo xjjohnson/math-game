@@ -153,9 +153,9 @@ export interface RoomItem {
   seat?: number;
   /** Buddies on it go to sleep. */
   sleep?: boolean;
-  /** Small things can stand on top, this far up its height. */
   /** Small, but food sits on it at this height (a pan, a plate). */
   holds?: number;
+  /** Small things can stand on top, this far up its height. */
   top?: number;
   /** Tapping it turns its light on and off. */
   light?: boolean;

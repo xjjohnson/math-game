@@ -83,6 +83,7 @@ import { dateKey } from '@/utils/dates';
 import { homeBuddiesOf } from '@/utils/homeVisit';
 import { generate } from '@/utils/mathEngine';
 import { BUDDY_KEY, buddiesHome, canRemoveRoom, FIXTURE_KEY, nextRoomPrice, roomName, thingLimit } from '@/utils/room';
+import { giftName, parcelsWaiting } from '@/utils/parcels';
 import { tastesBad, DISHES } from '@/utils/kitchen';
 import { createRng, pick, randomSeed } from '@/utils/seededRandom';
 import { owns } from '@/utils/shop';
@@ -148,7 +149,7 @@ export function BuddyScreen() {
   }, [savedPictures]);
   const { careForBuddy, equip, buyRoomItem, buildHomeRoom, renameHomeRoom, removeHomeRoom, moveInRoom, moveHomeRoom, setPlaced, paintRoom, setBuddyHome, wear, undress, setLook, setMood, takeOff, moveWearable } =
     useProfiles();
-  const { kitchen, restock } = useProfiles();
+  const { kitchen, restock, openParcel } = useProfiles();
   const { buyFilament, printToy, recordPrinterCheck, setFortBlanket, claimTreeHouseCoins } = useProfiles();
   /** A folded blanket fort being set up (its thing key), and a built one open to play inside. */
   const [fortSetup, setFortSetup] = useState<string | null>(null);
@@ -168,7 +169,8 @@ export function BuddyScreen() {
   /** The tab the toy box opens: the last one used. */
   const lastTab = useRef<Tab>('toys');
   if (tab) lastTab.current = tab;
-  const [area, setArea] = useState(0);
+  // With a parcel waiting, the home opens at the front door.
+  const [area, setArea] = useState(() => (parcelsWaiting(profile) ? Math.max(0, profile?.house.findIndex((r) => r.look === 'living') ?? 0) : 0));
   /** The middle of the screen, in rooms across the home; new things land there. */
   const viewAt = useRef<number | undefined>(undefined);
   /** The House map is open; `send` is a thing or buddy (piece key) being sent to another room. */
@@ -486,7 +488,9 @@ export function BuddyScreen() {
           onEat={(id, thing, last) => {
             const what = thing.dish ? DISHES[thing.dish].name.toLowerCase() : findRoomItem(thing.itemId)?.name.toLowerCase() ?? 'food';
             const bad = tastesBad(thing);
-            feel(id, bad ? [thing.cook === 'burnt' ? 'cross' : 'surprised', 1800] : last ? ['silly', 2200] : ['happy', 1200]);
+            // Burnt food and goo are funny, not upsetting.
+            if (bad) feel(id, ['surprised', 900], ['silly', 1800]);
+            else feel(id, last ? ['silly', 2200] : ['happy', 1200]);
             say(bad ? `${nameOf(id)} tries the ${thing.cook === 'burnt' ? `burnt ${what}` : what}. Yuck! 😝` : last ? `${nameOf(id)} finished the ${what}. Yum! 😋` : `${nameOf(id)} tries the ${what}.`);
           }}
           pictures={hungPictures}
@@ -569,6 +573,22 @@ export function BuddyScreen() {
             } else if (e.kind === 'rebuild') say('Clip, clip! The fort is back up. 🧷');
             else if (e.kind === 'blanket') say(`New blanket: ${e.name}! 🎨`);
             else if (e.kind === 'out') say(`${who} crawls out of the fort.`);
+          }}
+          parcels={parcelsWaiting(profile)}
+          onOpenParcel={(spot) => {
+            const result = openParcel(profile.id, spot);
+            if (!result.ok) {
+              if (result.reason === 'full') {
+                // Show the toy box, where there's room to be made.
+                setTab('toys');
+                say('The house is full! Put something away, then open your parcel.');
+              }
+              return;
+            }
+            setParty((n) => n + 1);
+            playSound('reward');
+            if (buddyId) feel(buddyId, ['surprised', 900], ['happy', 1800]);
+            say(result.gift.kind === 'wear' ? `Something to wear: ${giftName(result.gift)}! ${name} puts it on.` : `You unwrapped: ${giftName(result.gift)}!`);
           }}
           treeHouseCoins={treeHouseCoinsReady(profile, dateKey())}
           onTreeHouse={(e, inside) => {

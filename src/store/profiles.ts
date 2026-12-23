@@ -44,6 +44,8 @@ import { moveWearable, setLook, setMood, takeOff, undress, wear, type MoveResult
 import type { Mood } from '@/components/PersonFigure';
 import type { PersonLook } from '@/constants/wardrobe';
 import type { RoomKind } from '@/constants/room';
+import { createRng, randomSeed } from '@/utils/seededRandom';
+import { openParcel, type OpenResult } from '@/utils/parcels';
 import { kitchenAct, restock, type KitchenAct } from '@/utils/kitchen';
 
 function emptyStats(): Profile['stats'] {
@@ -134,6 +136,8 @@ interface ProfilesState {
   moveInRoom: (id: string, key: string, place: Placement) => void;
   /** Eating, cooking, pouring, mixing and washing up (utils/kitchen.ts). */
   kitchen: (id: string, act: KitchenAct) => void;
+  /** Unwraps a parcel from the front door; what was in it is set down at `spot`. */
+  openParcel: (id: string, spot: { x: number; y: number }) => OpenResult;
   /** Puts eaten food back in the fridge, free. */
   restock: (id: string) => void;
   setPlaced: (id: string, key: string, placed: boolean, area: number, at?: number) => void;
@@ -253,6 +257,15 @@ export const useProfiles = create<ProfilesState>()(
         const current = get().profiles.find((p) => p.id === id);
         if (!current) return { ok: false, reason: 'noBuddy' };
         const result = applyCare(current, action, dateKey());
+        if (result.ok) {
+          set((s) => ({ profiles: s.profiles.map((p) => (p.id === id ? result.profile : p)) }));
+        }
+        return result;
+      },
+      openParcel: (id, spot) => {
+        const current = get().profiles.find((p) => p.id === id);
+        if (!current) return { ok: false, reason: 'none' };
+        const result = openParcel(current, newId(), spot, new Date().getMonth(), createRng(randomSeed()));
         if (result.ok) {
           set((s) => ({ profiles: s.profiles.map((p) => (p.id === id ? result.profile : p)) }));
         }
