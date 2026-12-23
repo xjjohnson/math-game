@@ -49,6 +49,9 @@ import {
   BUDDY_SIZE,
 } from '@/constants/room';
 import type { Mood } from '@/components/PersonFigure';
+import { SCENERY } from '@/components/townDrawings';
+import { Drawing } from '@/components/TownThing';
+import { buddyTall } from '@/constants/sizes';
 import { findWearable, type PersonLook } from '@/constants/wardrobe';
 import type { BuddySpot, HouseRoom, Outfit, Room, RoomThing } from '@/types';
 import { outfitChange, SLOT_HEIGHT, type OutfitSlot } from '@/utils/wardrobe';
@@ -77,7 +80,7 @@ import { Axolotl } from '@/components/Axolotl';
 import { HiddenLolo } from '@/components/AxolotlFind';
 import { colorOf, type HomeHideSpot } from '@/utils/axolotl';
 import { useActiveProfile } from '@/store/profiles';
-import { DrawnItem, hasDrawing } from '@/components/DrawnItem';
+import { DRAWINGS, DrawnItem, hasDrawing } from '@/components/DrawnItem';
 import { FoodItem, isKitchenThing, Puffs } from '@/components/FoodItem';
 import {
   BITES,
@@ -569,7 +572,7 @@ export function BuddyRoom(props: Props) {
       size
         ? layoutHome(
             room,
-            buddies.map((b) => ({ id: b.id, spot: strolledTo(b.spot, strolls[b.id]), personHeight: b.person?.look.height })),
+            buddies.map((b) => ({ id: b.id, spot: strolledTo(b.spot, strolls[b.id]), personHeight: b.person?.look.height, tall: b.person ? 1 : buddyTall(b.emoji) })),
             size,
             open,
           )
@@ -1801,13 +1804,13 @@ function Outside({ season, night = false }: { season: Season | null; night?: boo
     <View style={[styles.sky, night && styles.night]}>
       {night ? (
         <>
-          <Text style={styles.moon}>🌙</Text>
+          <View style={styles.moon}><Drawing draw={SCENERY.moon} size={34} /></View>
           <Text style={styles.star}>⭐</Text>
         </>
       ) : (
         <>
-          <Text style={styles.sun}>{season === 'halloween' ? '🦇' : '☀️'}</Text>
-          <Text style={styles.tree}>{season === 'thanksgiving' ? '🍁' : '🌳'}</Text>
+          <View style={styles.sun}><Drawing draw={season === 'halloween' ? DRAWINGS.bat : SCENERY.sun} size={38} /></View>
+          <View style={styles.tree}><Drawing draw={season === 'thanksgiving' ? DRAWINGS.maple : SCENERY.tree} size={44} /></View>
         </>
       )}
       {season === 'thanksgiving' ? <Text style={styles.leaf}>🍂</Text> : null}
@@ -2245,6 +2248,7 @@ const PieceItem = memo(function PieceItem({
                     belly={buddy.belly}
                     dressed={buddy.dressed}
                     gift={buddy.gift}
+                    asleep={asleep}
                     pose={pose}
                     watching={watching}
                     wave={waves ?? 0}

@@ -28,7 +28,7 @@ which is checked for contrast.
 | --- | --- | --- |
 | G1 | Shared outline, palette, shades, floor shadows at home and in Community | Built (PR #79) |
 | G2 | People and buddy bodies redrawn in SVG; faces take a `mood` | Built |
-| G3 | Drawn furniture, food and toys instead of emoji (`DrawnItem`, 20 so far) | Building |
+| G3 | Drawn furniture, food and toys instead of emoji (`DrawnItem`), all of them since December 2026 | Built |
 | G4 | Rooms with depth: crown moulding, chair rail and darker lower wall, floorboards, wall shadow on the floor, a front edge | Built |
 | G5 | Round buttons with a white ring and shadow, red dots, colour-coded buddy home tabs, white panels on grid paper (`components/Chrome.tsx`) | Built |
 | G7 | The town from above: roofs, front walls, signs, roads, lamps, trees, pond and 8 cars, all drawn in code (`community/TownArt.tsx`, `community/CarDrawing.tsx`); moving bits in `community/TownLife.tsx` | Built |
@@ -44,8 +44,29 @@ which is checked for contrast.
 `components/DrawnItem.tsx` draws room things in the outlined style instead of their emoji, in the
 room and in the shop list. Each drawing fills a 100 x 100 box standing on its bottom edge, so seats
 line up with the item's `seat` height. Small things use `grow()` to fill their box like an emoji.
-Add more ids to `DRAWINGS` bit by bit, most-seen first. The 3D printer and the 12 toys it prints are drawn in
-`components/Printer3D.tsx` (toys take a filament colour; rainbow colours each part). Drawn so far: couch, chair, bed, TV, plant,
-clock, radio, apples, bread, cookies, cupcake, milk, hot cocoa, teddy bear, ball, rubber duck,
-blocks, books, backpack, balloon.
+Every shop item needs one; a test (`art.test.ts`) fails if a new item is still an emoji. The 3D printer and the 12 toys it prints are drawn in
+`components/Printer3D.tsx` (toys take a filament colour; rainbow colours each part).
 Lolo the hidden axolotl (peek, tail, in-water and whole poses, moods, unlockable colours and crown) is drawn in `components/Axolotl.tsx`.
+
+New small pictures are quickest with `sketch()` (`components/sketch.tsx`): capital letters fill and
+outline a shape (`P` path, `C` circle, `E` oval, `R` box), small letters are details without an
+outline. Home things are in `homeDrawings.tsx`, kitchen things in `kitchenDrawings.tsx`.
+
+## Town things and animals
+
+`townDrawings.tsx` draws the things in the town buildings, the farm animals and the sky. They are
+looked up by emoji, because that is how the rooms list them (`placeProps.ts`) and what older phones
+in the same visit know. `TownThing` shows one. Things a home has too use the same drawing.
+
+## Animal heads
+
+`buddyHeads.tsx` has a head for each animal buddy and avatar, also looked up by emoji; `Sticker`
+shows it everywhere. A head is the same color as the body under it (`BODY_COLORS`, `AVATAR_BODY`).
+The eyes and mouth are added on top, so every animal has all six moods, blinks and sleeps.
+The character buddies (Bluey, Stitch and so on) keep their own pictures and a mood bubble.
+
+## One size chart
+
+`constants/sizes.ts` says how tall each animal stands next to a grown-up (1). The home, tree house,
+fort, first screen and town all use it. Nothing goes below about 0.28, so small fingers can still
+pick up a chick.

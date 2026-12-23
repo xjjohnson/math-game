@@ -1,17 +1,16 @@
 import { Axolotl } from '@/components/Axolotl';
 import { bestRun, clueFor, colorOf, foundToday, hasCrown } from '@/utils/axolotl';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { Text } from '@/components/AppText';
 import { BigButton } from '@/components/BigButton';
-import { BuddyFace } from '@/components/BuddyFace';
+import { Figure, figureTall } from '@/components/Figure';
 import { Lively } from '@/components/Motion';
 import { ParcelBox } from '@/components/Parcel';
 import { Screen } from '@/components/Screen';
 import { StarLevelCard } from '@/components/StarLevelCard';
-import { Sticker } from '@/components/Sticker';
 import { UpdateBanner } from '@/components/UpdateBanner';
 import { OPERATIONS } from '@/constants/difficulty';
 import { levelName } from '@/constants/grades';
@@ -20,6 +19,7 @@ import { useActiveProfile, useProfiles, useProfilesLoad } from '@/store/profiles
 import { buddyGift } from '@/utils/buddy';
 import { dateKey, dayStreak } from '@/utils/dates';
 import { DAILY_CHALLENGE_BONUS, DAILY_PASS, dailyChallengeConfig, SPEEDY_SECONDS } from '@/utils/rewards';
+import { figureFor } from '@/utils/figures';
 import { parcelsWaiting } from '@/utils/parcels';
 import { randomSeed } from '@/utils/seededRandom';
 import { companionFor } from '@/utils/shop';
@@ -59,7 +59,13 @@ export function HomeScreen() {
   const wide = width >= 760 && width > height;
   // Tapping your character makes it hop; both of them breathe while they wait.
   const [hops, setHops] = useState(0);
-  const avatarSize = wide ? 120 : 84;
+  // Drawn with a whole body, the same as in the town.
+  const me = useMemo(() => (profile ? figureFor(profile.avatar, profile) : null), [profile]);
+  const pal = useMemo(() => (profile && companion ? figureFor(companion.emoji, profile) : null), [profile, companion]);
+  /** How tall a grown-up would stand here; everyone else goes by the size chart. */
+  const grownUp = wide ? 220 : 150;
+  const playerSize = Math.round(grownUp * (me ? figureTall(me) : 1));
+  const palSize = Math.round(grownUp * (pal ? figureTall(pal) : 1));
   const buddySize = wide ? 80 : 56;
 
   const parcels = parcelsWaiting(profile);
@@ -80,18 +86,18 @@ export function HomeScreen() {
           </View>
           <View style={[styles.cast, wide && styles.castWide]}>
             <Pressable onPress={() => setHops((n) => n + 1)} accessibilityRole="button" accessibilityLabel="Hop">
-              <Lively height={avatarSize * 1.25} seed={profile.id} breathe bounce={hops} bounceKind="hop">
-                <Sticker value={profile.avatar} size={avatarSize} />
+              <Lively height={playerSize} seed={profile.id} breathe bounce={hops} bounceKind="hop">
+                <Figure figure={me!} size={playerSize} wave={hops || undefined} />
               </Lively>
             </Pressable>
-            {companion ? (
+            {companion && pal ? (
               <Pressable
                 onPress={() => router.push('/buddy')}
                 accessibilityRole="button"
                 accessibilityLabel="Visit my buddy"
               >
-                <Lively height={buddySize * 1.25} seed={companion.emoji} breathe bounce={hops} bounceKind="wiggle">
-                  <BuddyFace value={companion.emoji} size={buddySize} gift={buddyGift(profile)} />
+                <Lively height={palSize} seed={companion.emoji} breathe bounce={hops} bounceKind="wiggle">
+                  <Figure figure={pal} size={palSize} gift={buddyGift(profile)} />
                 </Lively>
               </Pressable>
             ) : null}

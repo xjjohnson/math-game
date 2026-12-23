@@ -172,6 +172,8 @@ export interface BuddyAt {
   spot: BuddySpot;
   /** For a person: how tall they stand in their box (PersonLook.height). Holding follows their hand. */
   personHeight?: number;
+  /** How tall an animal or character stands next to a grown-up (constants/sizes.ts). */
+  tall?: number;
 }
 
 /**
@@ -228,7 +230,7 @@ export function layoutHome(room: Room, buddies: BuddyAt[], size: HomeSize, open:
   const build = (key: string): Piece | null => {
     const b = buddyAt.get(key);
     if (b) {
-      const px = BUDDY_SIZE * unit;
+      const px = BUDDY_SIZE * unit * (b.tall ?? 1);
       let x = b.spot.x * W;
       let y = b.spot.y * H;
       const fixed = b.spot.on?.startsWith(FIXTURE_KEY) ? findBuiltInSeat(b.spot.on.slice(FIXTURE_KEY.length)) : undefined;

@@ -84,16 +84,16 @@ export interface BodyColors {
 }
 
 export const BODY_COLORS: Record<string, BodyColors> = {
-  'buddy-pup': { fur: '#D7A86E', belly: '#F3DDBF' },
-  'buddy-kitty': { fur: '#F4B183', belly: '#FCE3CF' },
-  'buddy-bunny': { fur: '#B0BEC5', belly: '#ECEFF1' },
-  'buddy-panda': { fur: '#37474F', belly: '#FAFAFA' },
-  'buddy-fox': { fur: '#F57C00', belly: '#FFE0B2' },
-  'buddy-penguin': { fur: '#37474F', belly: '#FAFAFA' },
-  'buddy-octopus': { fur: '#E57373', belly: '#FFCDD2' },
-  'buddy-unicorn': { fur: '#F3E5F5', belly: '#FFFFFF' },
-  'buddy-dino': { fur: '#81C784', belly: '#DCEDC8' },
-  'buddy-dragon': { fur: '#4CAF50', belly: '#FFF59D' },
+  'buddy-pup': { fur: '#D9A066', belly: '#F6E3C5' },
+  'buddy-kitty': { fur: '#F2A65A', belly: '#FCE3CF' },
+  'buddy-bunny': { fur: '#E6DAD0', belly: '#FAF4EE' },
+  'buddy-panda': { fur: '#3B3A46', belly: '#FAFAFA' },
+  'buddy-fox': { fur: '#F0813A', belly: '#FFE6CC' },
+  'buddy-penguin': { fur: '#4A6A9A', belly: '#FAFAFA' },
+  'buddy-octopus': { fur: '#E8739A', belly: '#FBD0DD' },
+  'buddy-unicorn': { fur: '#F6F0FA', belly: '#FFFFFF' },
+  'buddy-dino': { fur: '#6DBE7B', belly: '#DCEDC8' },
+  'buddy-dragon': { fur: '#4DB6A0', belly: '#FFF3A8' },
   'buddy-bluey': { fur: '#5C9BE0', belly: '#CFE3F7' },
   'buddy-stitch': { fur: '#4A7BD8', belly: '#BBD3F5' },
   'buddy-mickey': { fur: '#2B2B3D', belly: '#FFD9B5' },
@@ -102,6 +102,14 @@ export const BODY_COLORS: Record<string, BodyColors> = {
   'buddy-pooh': { fur: '#E8A33D', belly: '#F5C26B' },
   'buddy-simba': { fur: '#E8B26A', belly: '#FFF1D6' },
   'buddy-nemo': { fur: '#FB8C00', belly: '#FFFFFF' },
+};
+
+/** Bodies for the emoji avatars that aren't buddies, by emoji. */
+export const AVATAR_BODY: Record<string, BodyColors> = {
+  '🐸': { fur: '#7CC75F', belly: '#D8F0CB' },
+  '🦁': { fur: '#F3B85A', belly: '#FCE9C4' },
+  '🐢': { fur: '#8CCB7E', belly: '#F0E2B4' },
+  '🚀': { fur: '#DDE5EC', belly: '#BFE3F7' },
 };
 
 export const DEFAULT_BODY: BodyColors = { fur: '#C8A27C', belly: '#F1E3D3' };

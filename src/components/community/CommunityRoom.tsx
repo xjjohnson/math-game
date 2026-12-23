@@ -14,7 +14,9 @@ import {
 } from 'react-native';
 
 import { Text } from '@/components/AppText';
-import { Figure } from '@/components/Figure';
+import { TownThing } from '@/components/TownThing';
+import { THING_TALL } from '@/constants/sizes';
+import { Figure, figureTall } from '@/components/Figure';
 import { BookReader } from '@/components/community/BookReader';
 import { Easel } from '@/components/community/Easel';
 import { FLOOR, Interior } from '@/components/community/Interiors';
@@ -160,6 +162,8 @@ type Piece =
 
 /** Lolo the axolotl's size in a town building, as a share of the room's height. */
 const LOLO_SIZE = 0.1;
+/** The tallest a buddy hanging off the bakery's mixer is drawn, as a share of the room's height. */
+const MIXER_HANG_TALL = 0.15;
 
 /** How big a room thing is drawn, compared with the usual size. */
 const scaleOf = (prop: PropDef): number => prop.scale ?? (prop.big ? 1.4 : 1);
@@ -456,10 +460,9 @@ export function CommunityRoom({ place, onDoor, onExit }: Props) {
     return undefined;
   };
 
-  const palSize = token * 0.5;
-  /** A person buddy stands as tall as a person (their own height); an animal buddy is half as big. */
-  const sizeOf = (figure: FigureLook) => (figure.kind === 'person' ? token : palSize);
-  const propSize = Math.round(token * 0.3);
+  /** People and buddies stand as tall as the size chart says, next to a grown-up `token` high. */
+  const sizeOf = (figure: FigureLook) => Math.round(token * figureTall(figure));
+  const propSize = Math.round(token * THING_TALL);
   /** Everything in the room: things, people, and the buddies they brought, sorted so nearer things draw on top. */
   const pieces: Piece[] = [
     ...props,
@@ -969,6 +972,7 @@ const Person = memo(PersonImpl);
 function PersonImpl({ person, figure, isMe, waving, spot: at, lifted, ride, w, h, token }: PersonProps) {
   const acc = person.acc && (ACCESSORIES as readonly string[]).includes(person.acc) ? person.acc : undefined;
   const sliding = ride?.kind === 'slide';
+  const size = Math.round(token * figureTall(figure));
   // Where the head is: a drawn person's head is smaller and lower than a buddy's big face.
   const personHead = figure.kind === 'person' ? figure.look.height : 0;
   const glasses = acc && GLASSES.includes(acc);
@@ -977,15 +981,15 @@ function PersonImpl({ person, figure, isMe, waving, spot: at, lifted, ride, w, h
       ? { top: token * (1 - personHead) + token * personHead * 0.17, fontSize: token * personHead * 0.22 }
       : { top: token * (1 - personHead) - token * personHead * 0.12, fontSize: token * personHead * 0.28 }
     : glasses
-      ? { top: token * 0.2, fontSize: token * 0.34 }
-      : { top: -token * 0.12, fontSize: token * 0.36 };
+      ? { top: size * 0.2, fontSize: size * 0.34 }
+      : { top: -size * 0.12, fontSize: size * 0.36 };
   return (
     <Riding
       ride={ride}
       at={at}
       w={w}
       h={h}
-      size={token}
+      size={size}
       above={30}
       touchable={isMe}
       lifted={lifted}
@@ -998,7 +1002,7 @@ function PersonImpl({ person, figure, isMe, waving, spot: at, lifted, ride, w, h
       }
     >
       <View>
-        <Alive figure={figure} size={token} seed={person.id} waving={waving} lifted={lifted} shadow={!ride} />
+        <Alive figure={figure} size={size} seed={person.id} waving={waving} lifted={lifted} shadow={!ride} />
         {acc ? <Text style={[styles.acc, accStyle]}>{acc}</Text> : null}
       </View>
     </Riding>
@@ -1029,9 +1033,11 @@ function PalImpl({ figure, seed, mine, spot: at, lifted, ride, hanging, job, w, 
     <Text style={[styles.helper, job === 'mixing' && styles.helperBusy]}>{job === 'mixing' ? 'Mixing! 🥄' : job === 'done' ? 'All mixed! 👍' : "I'll mix!"}</Text>
   ) : null;
   if (hanging) {
+    // Off the floor it has to fit over the bowl.
+    const dangling = Math.min(size, h * MIXER_HANG_TALL);
     return (
-      <Hanging at={at} w={w} h={h} size={size} color={figure.kind === 'animal' ? figure.fur : (SKIN_TONES[figure.look.skin] ?? SKIN_TONES[0])} swinging={job === 'mixing'} touchable={mine} bubble={bubble} label={job === 'mixing' ? 'A buddy riding the mixer while it mixes' : 'A buddy hanging off the mixer'}>
-        <Alive figure={figure} size={size} seed={seed} waving={false} lifted={false} />
+      <Hanging at={at} w={w} h={h} size={dangling} color={figure.kind === 'animal' ? figure.fur : (SKIN_TONES[figure.look.skin] ?? SKIN_TONES[0])} swinging={job === 'mixing'} touchable={mine} bubble={bubble} label={job === 'mixing' ? 'A buddy riding the mixer while it mixes' : 'A buddy hanging off the mixer'}>
+        <Alive figure={figure} size={dangling} seed={seed} waving={false} lifted={false} />
       </Hanging>
     );
   }
@@ -1221,6 +1227,12 @@ interface PropProps {
 const Prop = memo(PropImpl);
 function PropImpl({ prop, shown, badge, caption, batter, said, splash, spot: at, lifted, w, h, size }: PropProps) {
   const box = size * 1.25;
+  // Drawings stand on the bottom of their picture, right on the shelf or floor under them.
+  const picture = (
+    <View style={{ marginBottom: size * 0.065 }}>
+      <TownThing value={shown} size={size * 1.15} hay={!!prop.food} />
+    </View>
+  );
   const label = prop.says
     ? `${shown}. Tap to hear it, drag to move${splash === 'mud' ? '. It is rolling in the mud' : ''}.`
     : prop.eggBasket
@@ -1251,16 +1263,16 @@ function PropImpl({ prop, shown, badge, caption, batter, said, splash, spot: at,
         <Lively height={box} seed={prop.id} breathe bounce={said?.at} bounceKind="hop">
           {splash === 'swim' ? (
             <Bob seed={prop.id} rise={size * 0.05} active={false}>
-              <Text style={{ fontSize: size, lineHeight: box }}>{shown}</Text>
+              {picture}
             </Bob>
           ) : (
             <Wallow active={splash === 'mud'}>
-              <Text style={{ fontSize: size, lineHeight: box }}>{shown}</Text>
+              {picture}
             </Wallow>
           )}
         </Lively>
       ) : (
-        <Text style={{ fontSize: size, lineHeight: box }}>{shown}</Text>
+        picture
       )}
       {said || (prop.eggBasket && badge) ? (
         // A speech bubble over an animal ("Moo!"), or the egg count over the basket.

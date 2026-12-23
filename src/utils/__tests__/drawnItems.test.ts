@@ -9,7 +9,7 @@ describe('drawn room things', () => {
 
   it('knows which ones are drawn', () => {
     expect(hasDrawing('couch')).toBe(true);
-    expect(hasDrawing('robot')).toBe(false);
+    expect(hasDrawing('no-such-thing')).toBe(false);
     expect(hasDrawing(undefined)).toBe(false);
   });
 });

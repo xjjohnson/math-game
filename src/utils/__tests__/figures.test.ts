@@ -39,7 +39,7 @@ describe('bodies in Community match the buddy home', () => {
   });
 
   it('gives any other emoji avatar a body in the given colors', () => {
-    expect(figureFor('🐸', null, { fur: '#123456', belly: '#abcdef' })).toMatchObject({ kind: 'animal', fur: '#123456', belly: '#abcdef' });
+    expect(figureFor('👾', null, { fur: '#123456', belly: '#abcdef' })).toMatchObject({ kind: 'animal', fur: '#123456', belly: '#abcdef' });
   });
 });
 

@@ -1,5 +1,16 @@
 # Change log
 
+## 2026-12-23 (One art style)
+
+- **Everything you can pick up is drawn now.** The last 53 emoji things for the home, and everything in the school, shop, bakery, library, park and farm, have their own pictures with the same outline as the people.
+- **Animal buddies have drawn heads** that match their bodies. They blink, shut their eyes in bed, and show all six feelings on their faces.
+- **You are a whole character on the first screen,** standing next to your whole buddy.
+- **One size chart.** A horse is bigger than a cow, a cow is bigger than a fox, and a buddy is the same size at home, in the tree house and in town.
+- **The farm moved around a little** so the bigger animals and the tractor don't hide you or the vegetables.
+- Bluey, Stitch and the other characters look the same as before. So do saved players and prices.
+- Hats, glasses and other clothes on animals, and the little pictures on buttons and signs, are still emoji.
+- No new APK needed: this one arrives by itself.
+
 ## 2026-12-23 (Living characters)
 
 - **Knees and elbows bend.** People sit on couches, chairs and swings with their legs hanging down, and walk with real steps.

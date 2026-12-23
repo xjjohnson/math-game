@@ -8,6 +8,7 @@ import { useArm, useLook, type Watching } from '@/components/Limb';
 import { StepsContext } from '@/components/Motion';
 import { BARE_SHOES, shoeLook } from '@/components/PersonAccessories';
 import type { Mood } from '@/components/PersonFigure';
+import { hasHead } from '@/components/buddyHeads';
 import { PopIn } from '@/components/PopIn';
 import { Sticker } from '@/components/Sticker';
 import { MOOD_EMOJI } from '@/utils/wardrobe';
@@ -37,18 +38,22 @@ interface Props {
   gift?: string | null;
   /** Change this number to wave once. */
   wave?: number;
-  /** How it feels: anything but the everyday smile shows as a little face in a bubble by its head. */
+  /** How it feels: a drawn animal shows it on its face, a character in a little bubble by its head. */
   mood?: Mood;
   /** Sitting sticks its feet out at you. */
   pose?: Pose;
   /** Where it stands in the room, to turn toward (and reach for) what a finger is carrying. */
   watching?: Watching;
+  /** Eyes shut (drawn animals). */
+  asleep?: boolean;
+  /** Blinks now and then (drawn animals). */
+  alive?: boolean;
 }
 
 const SOCK_STRIPE = '#E57373';
 
 /** A buddy with a body: its face as the head, a round body with a soft belly, paw arms, feet and its clothes. */
-export function BuddyFigure({ value, size, fur, belly, dressed, gift, wave, mood = 'smile', pose = 'stand', watching }: Props) {
+export function BuddyFigure({ value, size, fur, belly, dressed, gift, wave, mood = 'smile', pose = 'stand', watching, asleep = false, alive = true }: Props) {
   const shirt = dressed.shirt;
   const s = size;
   const line = inkWidth(s);
@@ -152,9 +157,9 @@ export function BuddyFigure({ value, size, fur, belly, dressed, gift, wave, mood
           ))
         : null}
       {/* Head on top. */}
-      {/* An emoji draws about 1.25 times its font size, so this fills the head's box without being cut off. */}
+      {/* A sticker draws 1.25 times its size, so this fills the head's box without being cut off. */}
       <Animated.View style={[styles.part, styles.head, { top: 0, left: (s - head) / 2, width: head, height: head }, headTurn]}>
-        <Sticker value={value} size={Math.round(head * 0.8)} />
+        <Sticker value={value} size={Math.round(head * 0.8)} mood={mood} asleep={asleep} alive={alive} />
       </Animated.View>
       {dressed.neck ? (
         <Text style={[styles.part, styles.center, { fontSize: Math.round(s * 0.17), top: head * 0.86, width: s }]}>
@@ -174,7 +179,7 @@ export function BuddyFigure({ value, size, fur, belly, dressed, gift, wave, mood
       {gift ? (
         <Text style={[styles.part, { fontSize: Math.round(s * 0.22), top: -s * 0.08, right: s * 0.02 }]}>{gift}</Text>
       ) : null}
-      {mood !== 'smile' ? (
+      {mood !== 'smile' && !hasHead(value) ? (
         <PopIn key={mood} damping={9} style={[styles.part, styles.feeling, { top: -s * 0.04, left: s * 0.02, width: s * 0.26, height: s * 0.26, borderRadius: s, borderWidth: line }]}>
           <Text style={{ fontSize: Math.round(s * 0.17), lineHeight: Math.round(s * 0.22) }}>{MOOD_EMOJI[mood]}</Text>
         </PopIn>
