@@ -86,6 +86,21 @@ describe('home layout', () => {
     expect(pieceAt(pieces, 1, 1)).toBeNull();
   });
 
+  it('lets a finger get to small food: next to a person, and with a near miss', () => {
+    const phone = homeSize(360, 740);
+    const p = withThings([{ key: 'cup', itemId: 'milk', x: 0.1, y: 0.8 }]);
+    const [cup] = layoutHome(p.room, [], phone, new Set());
+    const beside = { ...cup, key: 'dad', buddyId: 'dad', thing: undefined, width: 157, height: 157, x: cup.x + 60, y: cup.y + 10 };
+    // The person's box covers the cup, but the person doesn't.
+    expect(pieceAt([cup, beside], cup.x, cup.y - 10)?.key).toBe('cup');
+    expect(pieceAt([cup, beside], beside.x, beside.y - 60)?.key).toBe('dad');
+    expect(pieceAt([cup], cup.x + cup.width / 2 + 5, cup.y - 10)?.key).toBe('cup');
+    // Just off the cup on a table, it's still the cup.
+    const table = { ...cup, key: 'table', width: 200, height: 90, y: cup.y + 60 };
+    expect(pieceAt([table, cup], cup.x + cup.width / 2 + 5, cup.y - 5)?.key).toBe('cup');
+    expect(pieceAt([table, cup], cup.x + 80, cup.y + 30)?.key).toBe('table');
+  });
+
   it('keeps things in shut cupboards hidden and shows them where they were put on the shelf', () => {
     const p = withThings([
       { key: 'a', itemId: 'milk', x: 0.2, y: 0, in: 'fridge', shelf: 1 },

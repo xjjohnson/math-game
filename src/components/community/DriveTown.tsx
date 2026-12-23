@@ -5,6 +5,7 @@ import { Platform, Pressable, StyleSheet, View, type GestureResponderEvent, type
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Line, Polyline } from 'react-native-svg';
 
+import { useScreenBox } from '@/hooks/useScreenBox';
 import { Text } from '@/components/AppText';
 import { pillFace } from '@/components/Chrome';
 import { CarDrawing, CAR_BOX } from '@/components/community/CarDrawing';
@@ -97,8 +98,7 @@ export function DriveTown({ onDoor }: { onDoor: (id: BuildingId) => void }) {
   const [honkNote, setHonkNote] = useState<string | null>(null);
   const [flash, setFlash] = useState(false);
 
-  const frame = useRef<HostInstance>(null);
-  const origin = useRef({ x: 0, y: 0 });
+  const { ref: frame, box: origin, measure } = useScreenBox();
   const pos = useRef<CarPos>(savedPos ?? { kind: 'road', ...START_STOP });
   const speed = useRef(0);
   const gas = useRef(false);
@@ -130,9 +130,7 @@ export function DriveTown({ onDoor }: { onDoor: (id: BuildingId) => void }) {
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
     setView({ width, height });
-    frame.current?.measure((_x, _y, _w, _h, pageX, pageY) => {
-      origin.current = { x: pageX ?? 0, y: pageY ?? 0 };
-    });
+    measure(e);
     if (!placed.current && width > 0) {
       placed.current = true;
       const s = Math.max(MIN_ZOOM, Math.min(1.1, width / 480));

@@ -7,7 +7,6 @@ import {
   StyleSheet,
   View,
   type GestureResponderEvent,
-  type HostInstance,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type ScrollViewInstance,
@@ -31,6 +30,7 @@ import { FOODS } from '@/utils/kitchen';
 import { ACCESSORIES, GLASSES } from '@/components/VisitPanel';
 import { townSession, useTownState, WAVE_MS } from '@/services/townSession';
 import { useDropBox } from '@/hooks/useDropBox';
+import { useScreenBox } from '@/hooks/useScreenBox';
 import { useActiveProfile, useProfiles } from '@/store/profiles';
 import { useSettings } from '@/store/settings';
 import { bump, speakText } from '@/utils/feedback';
@@ -668,7 +668,7 @@ export function CommunityRoom({ place, onDoor, onExit }: Props) {
       style={styles.fill}
       onLayout={(e) => {
         setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height });
-        touch.measure();
+        touch.measure(e);
       }}
     >
       {w > 0 ? (
@@ -832,8 +832,7 @@ interface TouchArgs {
 function useMultiTouch(args: TouchArgs) {
   const latest = useRef(args);
   latest.current = args;
-  const frameRef = useRef<HostInstance>(null);
-  const frame = useRef({ x: 0, y: 0 });
+  const { ref: frameRef, box: frame, measure } = useScreenBox();
   const scrollX = useRef(0);
   const tracks = useRef(new Map<number, Track>());
   const edgeFrame = useRef<number | null>(null);
@@ -846,11 +845,6 @@ function useMultiTouch(args: TouchArgs) {
     if (edgeFrame.current !== null) cancelAnimationFrame(edgeFrame.current);
     if (showFrame.current !== null) cancelAnimationFrame(showFrame.current);
   }, []);
-
-  const measure = () =>
-    frameRef.current?.measure((_x, _y, _w, _h, pageX, pageY) => {
-      frame.current = { x: pageX ?? 0, y: pageY ?? 0 };
-    });
 
   const toRoom = (pageX: number, pageY: number) => ({ x: pageX - frame.current.x + scrollX.current, y: pageY - frame.current.y });
 
@@ -1008,7 +1002,10 @@ function useMultiTouch(args: TouchArgs) {
   const touchesOf = (e: GestureResponderEvent) => (e.nativeEvent.changedTouches?.length ? e.nativeEvent.changedTouches : [e.nativeEvent]);
 
   const handlers = {
-    onStartShouldSetResponder: (e: GestureResponderEvent) => grabAt(e.nativeEvent.pageX, e.nativeEvent.pageY) !== null,
+    onStartShouldSetResponder: (e: GestureResponderEvent) => {
+      measure();
+      return grabAt(e.nativeEvent.pageX, e.nativeEvent.pageY) !== null;
+    },
     onResponderTerminationRequest: () => false,
     onResponderGrant: (e: GestureResponderEvent) => {
       measure();

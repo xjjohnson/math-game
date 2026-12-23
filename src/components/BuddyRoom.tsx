@@ -9,7 +9,6 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type GestureResponderEvent,
-  type HostInstance,
   type ScrollViewInstance,
 } from 'react-native';
 
@@ -65,6 +64,7 @@ import {
   layoutHome,
   ledgeOf,
   pieceAt,
+  touchPad,
   ridersOf,
   shelvesOf,
   slideTrip,
@@ -105,6 +105,7 @@ import { PrintedToy, Printer3D, type PrintJob } from '@/components/Printer3D';
 import { parsePrintId, PRINTER_ITEM, type FilamentId, type PrintToyId } from '@/constants/printer';
 import { BlanketFort } from '@/components/BlanketFort';
 import { useDragOffset } from '@/hooks/useDragOffset';
+import { useScreenBox } from '@/hooks/useScreenBox';
 import { DragOffsets } from '@/utils/dragOffsets';
 import { APPLIANCE_SOUNDS, dropSound, hideoutSound, itemSound, openSound, voiceOf, voiceSound, type Feeling } from '@/constants/sounds';
 import { nextStroll, type Pose } from '@/utils/limbs';
@@ -382,9 +383,8 @@ export function BuddyRoom(props: Props) {
   latestKitchen.current = props.onKitchen;
   const washTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scroll = useRef<ScrollViewInstance>(null);
-  const frameRef = useRef<HostInstance>(null);
+  const { ref: frameRef, box: frame, measure: measureFrame } = useScreenBox();
   /** The home's top left corner on the page, for working out what a finger is on. */
-  const frame = useRef({ x: 0, y: 0 });
   const tracks = useRef(new Map<number, Track>());
   const latestPieces = useRef<Piece[]>([]);
   /** The frame callback that scrolls the home while a carried piece is held at the side. */
@@ -488,9 +488,7 @@ export function BuddyRoom(props: Props) {
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
     setView({ width: Math.round(width), height: Math.round(height) });
-    frameRef.current?.measure((_x, _y, _w, _h, pageX, pageY) => {
-      frame.current = { x: pageX ?? 0, y: pageY ?? 0 };
-    });
+    measureFrame(e);
   };
 
   /** Scroll position that shows an area from its left wall, where its built-ins start. */
@@ -1381,7 +1379,10 @@ export function BuddyRoom(props: Props) {
         <View
           style={styles.layer}
           pointerEvents="box-none"
-          onStartShouldSetResponder={(e) => pieceUnder(e.nativeEvent.pageX, e.nativeEvent.pageY) !== null}
+          onStartShouldSetResponder={(e) => {
+            measureFrame();
+            return pieceUnder(e.nativeEvent.pageX, e.nativeEvent.pageY) !== null;
+          }}
           onResponderTerminationRequest={() => false}
           onResponderGrant={(e) => {
             startTouch(Number(e.nativeEvent.identifier), e.nativeEvent.pageX, e.nativeEvent.pageY);
@@ -2341,6 +2342,7 @@ interface PieceViewProps {
 
 /** A buddy or thing in the home. Dragging is handled by the layer it sits in. */
 function PieceView({ box, offset, wobble, slow, alive, label, children }: PieceViewProps) {
+  const pad = alive ? 0 : touchPad(box.width, box.height);
   // Carried, it follows the finger; let go, it falls (and squashes) or walks to where it ends up.
   return (
     <Glide
@@ -2355,6 +2357,8 @@ function PieceView({ box, offset, wobble, slow, alive, label, children }: PieceV
       style={[styles.piece, { width: box.width, height: box.height }, offset && styles.raised]}
     >
       <View accessible accessibilityLabel={label} style={[styles.fill, wobble && styles.wobble]}>
+        {/* Something small can be touched a little past its edges. A real view, so Android sends the touch here. */}
+        {pad > 0 ? <View collapsable={false} style={{ position: 'absolute', left: -pad, top: -pad, right: -pad, bottom: -pad }} /> : null}
         {children}
       </View>
     </Glide>

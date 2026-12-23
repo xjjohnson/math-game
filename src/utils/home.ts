@@ -135,12 +135,35 @@ export function gadgetBox(g: Gadget, size: HomeSize): Box {
   };
 }
 
-/** Which piece, if any, is under a point in the home; the one drawn on top wins. */
+/** Small things can be picked up from this close (pixels), so a finger needn't land right on a cupcake. */
+const FINGER = 56;
+/** How much of a standing figure's square box is figure; the rest is air beside it. */
+const BODY = 0.5;
+
+/** How far past its edges a small thing can still be touched. */
+export const touchPad = (width: number, height: number): number => Math.max(0, Math.round((FINGER - Math.min(width, height)) / 2));
+
+const grow = (box: Box, by: number): Box => ({ left: box.left - by, top: box.top - by, width: box.width + by * 2, height: box.height + by * 2 });
+
+/**
+ * Which piece, if any, a finger at a point in the home picks up. The one drawn on top wins, but the
+ * air beside a figure never hides a thing, and a near miss on something small still counts, even
+ * when it stands on a table.
+ */
 export function pieceAt(pieces: Piece[], x: number, y: number): Piece | null {
-  for (let i = pieces.length - 1; i >= 0; i--) {
-    if (inside(x, y, boxOf(pieces[i]))) return pieces[i];
-  }
-  return null;
+  const drawn = [...pieces].reverse();
+  const onIt = drawn.find((p) => {
+    const box = boxOf(p);
+    if (!p.buddyId || p.pose === 'lie') return inside(x, y, box);
+    return inside(x, y, { ...box, left: p.x - (p.width * BODY) / 2, width: p.width * BODY });
+  });
+  if (onIt && (onIt.buddyId || touchPad(onIt.width, onIt.height) > 0)) return onIt;
+  const off = (p: Piece) => Math.hypot(x - p.x, y - (p.y - p.height / 2));
+  const close = drawn
+    .slice(0, onIt ? drawn.indexOf(onIt) : undefined)
+    .filter((p) => !p.buddyId && touchPad(p.width, p.height) > 0 && inside(x, y, grow(boxOf(p), touchPad(p.width, p.height))))
+    .sort((a, b) => off(a) - off(b))[0];
+  return close ?? onIt ?? drawn.find((p) => inside(x, y, boxOf(p))) ?? null;
 }
 
 /** Something drawn in the home. `x`, `y` is the middle of its bottom edge, in pixels. */

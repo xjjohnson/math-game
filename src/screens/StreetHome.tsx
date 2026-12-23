@@ -181,7 +181,7 @@ export function StreetHome() {
         style={styles.fill}
         onLayout={(e) => {
           setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height });
-          touch.measure();
+          touch.measure(e);
         }}
       >
         {w && buttons ? (
