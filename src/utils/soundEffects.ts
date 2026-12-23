@@ -1,78 +1,68 @@
-import { Platform } from 'react-native';
+import { createAudioPlayer, setAudioModeAsync, type AudioPlayer } from 'expo-audio';
 
+import { SOUND_FILES, type SoundName } from '@/constants/sounds';
 import { useSettings } from '@/store/settings';
 
-export type SoundName = 'correct' | 'wrong' | 'streak' | 'reward' | 'horn' | 'jingle';
+export type { SoundName } from '@/constants/sounds';
 
 /**
- * Note sequences (frequency in Hz, length in seconds) for each sound. These are
- * placeholders: on web they play as simple tones; on Android they are silent until
- * real sound files are added with expo-audio (see playSound).
+ * Each sound keeps its own player, ready to go again, so different sounds can overlap.
+ * Only the most recently used ones are kept: every player holds a real audio player on the tablet.
  */
-const TONES: Record<SoundName, [number, number][]> = {
-  correct: [
-    [660, 0.08],
-    [880, 0.12],
-  ],
-  wrong: [
-    [300, 0.12],
-    [220, 0.18],
-  ],
-  streak: [
-    [660, 0.07],
-    [880, 0.07],
-    [1100, 0.14],
-  ],
-  horn: [
-    [392, 0.12],
-    [0, 0.05],
-    [392, 0.2],
-  ],
-  jingle: [
-    [784, 0.1],
-    [659, 0.1],
-    [784, 0.1],
-    [988, 0.2],
-  ],
-  reward: [
-    [523, 0.1],
-    [659, 0.1],
-    [784, 0.1],
-    [1047, 0.25],
-  ],
-};
+export const MAX_PLAYERS = 16;
+/** The same sound asked for again this soon (two fingers letting go together) plays once. */
+const REPEAT_MS = 50;
+/** Made ready when the app opens, so the first touch isn't late. */
+const READY: SoundName[] = ['pickup', 'drop', 'pop', 'click', 'correct', 'wrong'];
 
-type AudioContextCtor = new () => AudioContext;
-let context: AudioContext | null = null;
+// Oldest used first.
+const players = new Map<SoundName, AudioPlayer>();
+const playedAt = new Map<SoundName, number>();
+let modeSet = false;
 
-function playTones(notes: [number, number][]) {
-  const Ctor: AudioContextCtor | undefined =
-    (globalThis as { AudioContext?: AudioContextCtor }).AudioContext ??
-    (globalThis as { webkitAudioContext?: AudioContextCtor }).webkitAudioContext;
-  if (!Ctor) return;
-  context ??= new Ctor();
-  let at = context.currentTime;
-  for (const [frequency, length] of notes) {
-    const osc = context.createOscillator();
-    const gain = context.createGain();
-    osc.type = 'triangle';
-    osc.frequency.value = frequency || 1;
-    if (!frequency) gain.gain.value = 0;
-    gain.gain.setValueAtTime(0.15, at);
-    gain.gain.exponentialRampToValueAtTime(0.001, at + length);
-    osc.connect(gain).connect(context.destination);
-    osc.start(at);
-    osc.stop(at + length);
-    at += length;
+function playerFor(name: SoundName): { player: AudioPlayer; fresh: boolean } {
+  const known = players.get(name);
+  if (known) {
+    players.delete(name);
+    players.set(name, known);
+    return { player: known, fresh: false };
+  }
+  if (!modeSet) {
+    modeSet = true;
+    // Never pause music or the reading voice for a pop.
+    setAudioModeAsync({ interruptionMode: 'mixWithOthers', playsInSilentMode: true }).catch(() => {});
+  }
+  if (players.size >= MAX_PLAYERS) {
+    const [oldest, old] = players.entries().next().value as [SoundName, AudioPlayer];
+    players.delete(oldest);
+    old.remove();
+  }
+  const player = createAudioPlayer(SOUND_FILES[name]);
+  players.set(name, player);
+  return { player, fresh: true };
+}
+
+/** Loads the sounds used most. Never throws. */
+export function readySounds() {
+  if (!useSettings.getState().sound) return;
+  try {
+    READY.forEach(playerFor);
+  } catch {
+    // They'll be tried again when they're needed.
   }
 }
 
 /** Plays a sound if the Sound effects setting is on. Never throws. */
 export function playSound(name: SoundName) {
   if (!useSettings.getState().sound) return;
+  const now = Date.now();
+  if (now - (playedAt.get(name) ?? 0) < REPEAT_MS) return;
+  playedAt.set(name, now);
   try {
-    if (Platform.OS === 'web') playTones(TONES[name]);
-    // Native: hook expo-audio players up here once sound files are chosen.
+    const { player, fresh } = playerFor(name);
+    // A finished player stays at its end until it's sent back to the start.
+    if (!fresh) player.seekTo(0).catch(() => {});
+    player.play();
   } catch {
     // Sound is a nice-to-have; a blocked audio device must never break the game.
   }

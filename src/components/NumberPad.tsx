@@ -3,6 +3,7 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/AppText';
 import { colors, fontSizes, radius, spacing, TAP_TARGET } from '@/constants/theme';
+import { playSound } from '@/utils/soundEffects';
 import { AnswerDisplay, FillKeys } from '@/components/FillPad';
 import { useBigScreen } from '@/hooks/useBigScreen';
 
@@ -91,7 +92,10 @@ export function NumberPad({
           return (
             <Pressable
               key={key}
-              onPress={() => press(key)}
+              onPress={() => {
+                playSound('click');
+                press(key);
+              }}
               disabled={disabled || hidden}
               accessibilityRole="button"
               accessibilityLabel={key === '⌫' ? 'Delete' : key === '±' ? 'Minus' : key}
@@ -221,7 +225,11 @@ export function ColumnPad({ onKey, onCheck, canCheck, disabled = false, display,
         return (
           <Pressable
             key={key}
-            onPress={() => (check ? onCheck() : onKey(key))}
+            onPress={() => {
+              playSound('click');
+              if (check) onCheck();
+              else onKey(key);
+            }}
             disabled={off}
             accessibilityRole="button"
             accessibilityLabel={check ? 'Check answer' : key === '⌫' ? 'Delete' : key}
@@ -290,7 +298,11 @@ export function SheetPad({ onKey, onNext, allowNegative = false }: SheetPadProps
             return (
               <Pressable
                 key={key}
-                onPress={() => (next ? onNext() : onKey(key))}
+                onPress={() => {
+                  playSound('click');
+                  if (next) onNext();
+                  else onKey(key);
+                }}
                 accessibilityRole="button"
                 accessibilityLabel={next ? 'Next answer' : key === '⌫' ? 'Delete' : key === '±' ? 'Minus' : key}
                 style={({ pressed }) => [

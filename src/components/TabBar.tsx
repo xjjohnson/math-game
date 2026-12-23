@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text } from '@/components/AppText';
 import { colors } from '@/constants/theme';
+import { playSound } from '@/utils/soundEffects';
 
 export type TabId = 'home' | 'buddy' | 'town' | 'shop' | 'me';
 
@@ -30,6 +31,7 @@ export function TabBar({ active }: { active: TabId }) {
               accessibilityState={{ selected: on }}
               accessibilityLabel={tab.label}
               onPress={() => {
+                playSound('pop');
                 if (!on) router.replace(tab.path as never);
               }}
               style={[styles.tab, on && styles.on]}

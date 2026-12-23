@@ -1,5 +1,15 @@
 # Change log
 
+## 2026-12-22 (Sound)
+
+- **The app has sound effects on Android now.** Before this they only played in the browser. The Sound effects switch in Settings turns them all on and off.
+- **Things you touch in the buddy home make a noise:** doors creak, drawers slide, the piano plays, the duck quacks, the pan sizzles, and things land with a thud, clink or clang that fits what they're made of.
+- **Characters have voices:** they gasp when picked up, giggle when tapped and say yum when they eat. Babies, kids, women, men and animals each sound different.
+- **The town, tree house and blanket fort** have sounds too, and so do the number pad and the big buttons.
+- **A small buzz** when you pick something up and put it down. The switch is now called Vibration.
+- All 73 sounds are made in code (`scripts/make-sounds.mjs`), so they are our own. Recordings of the kids can replace any of them later without a new APK.
+- **This one needs the new APK:** tap Update now on each device.
+
 ## 2026-11-25 (Smoother dragging, two fingers)
 
 - **Two fingers at once now work everywhere you move people:** the buddy home, the Community rooms, the tree house, the blanket fort, and the car (hold GO with one finger and steer with another).

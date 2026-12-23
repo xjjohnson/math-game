@@ -87,6 +87,7 @@ import { owns } from '@/utils/shop';
 import { canWear, lookOf, moodOf, MOOD_EMOJI, MOOD_NAME, outfitOf } from '@/utils/wardrobe';
 import { MOODS, type Mood } from '@/components/PersonFigure';
 import { playSound } from '@/utils/soundEffects';
+import { voiceOf, voiceSound } from '@/constants/sounds';
 import { treeHouseCoinsReady } from '@/utils/treeHouse';
 
 /** The tabs along the bottom; each opens a drawer over the home. */
@@ -290,6 +291,7 @@ export function BuddyScreen() {
         say(happy);
       }
       // Eating a treat pulls a silly yum face; a pet makes it beam.
+      if (action === 'treat' && buddyId) playSound(voiceSound(voiceOf(homeBuddies.find((b) => b.id === buddyId)?.person?.look), 'Yum'));
       if (buddyId) feel(buddyId, action === 'treat' ? ['silly', 2200] : ['happy', 1800]);
       return true;
     }
@@ -360,6 +362,7 @@ export function BuddyScreen() {
     }
     const holder = thing.on?.startsWith(BUDDY_KEY) ? nameOf(thing.on.slice(BUDDY_KEY.length)) : null;
     if (holder && FOOD_GROUPS.includes(item.group) && !item.says) {
+      playSound(voiceSound(voiceOf(homeBuddies.find((b) => BUDDY_KEY + b.id === thing.on)?.person?.look), 'Yum'));
       say(`${holder} takes a bite of the ${what}. Yum! 😋`);
       feel(thing.on!.slice(BUDDY_KEY.length), ['silly', 2200]);
     }

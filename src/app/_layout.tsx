@@ -14,6 +14,7 @@ import { colors } from '@/constants/theme';
 import { useMotion } from '@/hooks/useAccessibility';
 import { useActiveProfile } from '@/store/profiles';
 import { backgroundColor } from '@/utils/shop';
+import { readySounds } from '@/utils/soundEffects';
 import { loadVoices } from '@/utils/voices';
 
 // PC/web: a thick, clear ring around whatever the keyboard is on (the browser's default is thin).
@@ -31,6 +32,7 @@ export default function RootLayout() {
   // Find the tablet's offline voices early, so a bought voice is ready the first time it speaks.
   useEffect(() => {
     void loadVoices();
+    readySounds();
   }, []);
   return (
     <>

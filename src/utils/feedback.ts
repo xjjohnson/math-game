@@ -74,7 +74,7 @@ export function stopSpeaking() {
   }
 }
 
-/** A short buzz on phones and tablets when Vibrate on answers is on. */
+/** A short buzz on phones and tablets when Vibration is on. */
 export function vibrate(kind: 'correct' | 'wrong') {
   if (Platform.OS === 'web' || !useSettings.getState().haptics) return;
   Haptics.notificationAsync(
@@ -82,6 +82,12 @@ export function vibrate(kind: 'correct' | 'wrong') {
       ? Haptics.NotificationFeedbackType.Success
       : Haptics.NotificationFeedbackType.Error,
   ).catch(() => {});
+}
+
+/** A tiny tick under the finger for picking something up, and a slightly firmer one for putting it down. */
+export function bump(kind: 'pickup' | 'drop') {
+  if (Platform.OS === 'web' || !useSettings.getState().haptics) return;
+  Haptics.impactAsync(kind === 'pickup' ? Haptics.ImpactFeedbackStyle.Light : Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
 }
 
 /** Reads a written line the way it's said: "6 + ☐ = 11" is "6 plus what number equals 11". */

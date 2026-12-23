@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components/AppText';
 import { colors, radius, spacing } from '@/constants/theme';
+import { playSound } from '@/utils/soundEffects';
 
 const ROWS = [
   ['1', '2', '3'],
@@ -83,7 +84,10 @@ export function FillKeys({
               return (
                 <Pressable
                   key={key}
-                  onPress={() => onKey(key)}
+                  onPress={() => {
+                    playSound('click');
+                    onKey(key);
+                  }}
                   disabled={hidden}
                   accessibilityRole="button"
                   accessibilityLabel={key === '⌫' ? 'Delete' : key === '±' ? 'Minus' : key}
