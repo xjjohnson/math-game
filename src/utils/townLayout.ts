@@ -2,7 +2,7 @@ import { BUILDINGS, type BuildingId } from '@/utils/town';
 import { edgeLength, lanePoint, NODES, type Pt, type RoadSpot } from '@/utils/roads';
 
 /** What stands on a lot: a building you can go into, a drive-up stop, or an empty lot for later. */
-export type LotKind = BuildingId | 'home' | 'wash' | 'pump' | 'soon';
+export type LotKind = BuildingId | 'home' | 'pool' | 'wash' | 'pump' | 'soon';
 
 export interface TownLot {
   id: string;
@@ -38,7 +38,7 @@ export const TOWN_LOTS: TownLot[] = [
   { id: 'bakery', kind: 'bakery', name: name('bakery'), color: color('bakery'), x: 920, y: 540, w: 170, depth: 130, stop: stopAt('e', 'c', 1005) },
   { id: 'library', kind: 'library', name: name('library'), color: color('library'), x: 1130, y: 540, w: 200, depth: 150, stop: stopAt('e', 'c', 1230) },
   { id: 'park', kind: 'park', name: name('park'), color: color('park'), x: 260, y: 940, w: 230, depth: 200, stop: stopAt('s', 'sw', 375) },
-  { id: 'soon-1', kind: 'soon', name: 'Coming soon', color: '#CFC8C0', x: 540, y: 940, w: 160, depth: 130, stop: stopAt('s', 'sw', 620) },
+  { id: 'pool', kind: 'pool', name: 'Pool', color: '#2FB5E8', x: 540, y: 940, w: 160, depth: 130, stop: stopAt('s', 'sw', 620) },
   { id: 'home', kind: 'home', name: 'Buddy home', color: '#EC5A9B', x: 910, y: 940, w: 170, depth: 140, stop: stopAt('se', 's', 995) },
   { id: 'farm', kind: 'farm', name: name('farm'), color: color('farm'), x: 1130, y: 940, w: 200, depth: 150, stop: stopAt('se', 's', 1230) },
   { id: 'wash', kind: 'wash', name: 'Car wash', color: '#7FCBEF', x: 300, y: 1210, w: 170, depth: 110, stop: stopAt('sw', 's', 385) },
@@ -46,8 +46,8 @@ export const TOWN_LOTS: TownLot[] = [
   { id: 'soon-2', kind: 'soon', name: 'Coming soon', color: '#CFC8C0', x: 1080, y: 1220, w: 170, depth: 120, stop: stopAt('s', 'se', 1165) },
 ];
 
-/** Lots you can go into (buildings and the buddy home). */
-export const isDoor = (kind: LotKind): kind is BuildingId | 'home' => kind !== 'wash' && kind !== 'pump' && kind !== 'soon';
+/** Lots you can go into (buildings, the buddy home and the pool). */
+export const isDoor = (kind: LotKind): kind is BuildingId | 'home' | 'pool' => kind !== 'wash' && kind !== 'pump' && kind !== 'soon';
 
 /** Where a stop is on the map. */
 export const stopPoint = (s: RoadSpot): Pt => lanePoint(s.from, s.to, s.d);

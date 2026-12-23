@@ -23,10 +23,12 @@ interface Props {
   says?: string;
   /** Takes this many times as long to walk somewhere. */
   slow?: number;
+  /** Nearer people get a higher one, instead of being drawn later: moving a view under a finger can lose the touch. */
+  z?: number;
 }
 
 /** Someone out on a street, at home or in town. Drawn again only when they change themselves, so carrying one stays smooth. */
-export const StreetPerson = memo(function StreetPerson({ id, name, figure, size, x, y, held, hops, gift, says, slow = 2.2 }: Props) {
+export const StreetPerson = memo(function StreetPerson({ id, name, figure, size, x, y, held, hops, gift, says, slow = 2.2, z }: Props) {
   const body = useMemo(() => <Figure figure={figure} size={size} wave={hops} happy={held} gift={gift} />, [figure, size, hops, held, gift]);
   return (
     <Glide
@@ -38,7 +40,7 @@ export const StreetPerson = memo(function StreetPerson({ id, name, figure, size,
       land
       grow={held ? 1.08 : 1}
       accessibilityLabel={`${name}. Drag to move`}
-      style={[{ width: size, height: size }, held && styles.raised]}
+      style={[{ width: size, height: size, zIndex: z }, held && styles.raised]}
     >
       <GroundShadow width={size * 0.42} hidden={held} style={{ left: size * 0.29, bottom: -size * 0.035 }} />
       <Lively height={size} seed={id} breathe={!held} bounce={hops} bounceKind="hop">

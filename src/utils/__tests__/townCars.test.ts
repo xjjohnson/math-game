@@ -108,6 +108,6 @@ describe('town layout', () => {
 
   it('every building can be gone into', () => {
     const doors = TOWN_LOTS.filter((l) => isDoor(l.kind)).map((l) => l.kind).sort();
-    expect(doors).toEqual(['bakery', 'farm', 'home', 'library', 'park', 'school', 'shop']);
+    expect(doors).toEqual(['bakery', 'farm', 'home', 'library', 'park', 'pool', 'school', 'shop']);
   });
 });

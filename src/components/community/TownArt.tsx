@@ -255,6 +255,22 @@ function Lot({ lot, night }: { lot: TownLot; night: boolean }) {
     return <G>{parts}</G>;
   }
 
+  if (kind === 'pool') {
+    const p = { x: x + 16, y: y - depth + 34, w: w - 32, h: depth - 50 };
+    parts.push(
+      <Rect key="deck" x={x - 6} y={y - depth} width={w + 12} height={depth} rx={14} fill="#F3DDB3" stroke={INK} strokeWidth={3} />,
+      <Rect key="water" x={p.x} y={p.y} width={p.w} height={p.h} rx={18} fill={night ? '#3C8FC4' : '#5CC8F0'} stroke={INK} strokeWidth={3} />,
+      <Path key="waves" d={`M${p.x + 14} ${p.y + 26} q8 -7 16 0 q8 7 16 0 M${p.x + 74} ${p.y + 58} q8 -7 16 0 q8 7 16 0`} fill="none" stroke="#D6F3FD" strokeWidth={4} strokeLinecap="round" />,
+      <Path key="slideEdge" d={`M${x + w - 24} ${y - depth + 16} q-34 6 -30 30 q2 16 -22 18`} fill="none" stroke={INK} strokeWidth={18} strokeLinecap="round" />,
+      <Path key="slide" d={`M${x + w - 24} ${y - depth + 16} q-34 6 -30 30 q2 16 -22 18`} fill="none" stroke="#EC5A9B" strokeWidth={12} strokeLinecap="round" />,
+      <Rect key="board" x={x + w - 46} y={y - 44} width={44} height={11} rx={4} fill="#FFC93C" stroke={INK} strokeWidth={2.5} />,
+      <Circle key="ring" cx={p.x + 34} cy={p.y + p.h - 18} r={10} fill="none" stroke={INK} strokeWidth={11} />,
+      <Circle key="ringIn" cx={p.x + 34} cy={p.y + p.h - 18} r={10} fill="none" stroke="#FF8A3D" strokeWidth={6} />,
+      sign(lot, y - depth - 6),
+    );
+    return <G>{parts}</G>;
+  }
+
   if (kind === 'park') {
     parts.push(
       <Ellipse key="lawn" cx={x + w / 2} cy={y - depth / 2} rx={w / 2} ry={depth / 2} fill="#8CC56A" stroke={INK} strokeWidth={3} />,

@@ -136,6 +136,24 @@ const VOICES = {
   critter: { pitch: 640, size: 1.8 },
 };
 
+/** A bouncy steel-drum tune over a bass and shaker: four bars that loop without a gap. */
+const PARTY_BEAT = 0.48;
+const party = (out) => {
+  const roots = [262, 220, 175, 196];
+  // Two notes a beat; 0 is a rest. In half steps over C.
+  const tune = [7, 0, 4, 7, 12, 0, 9, 7, 4, 0, 0, 4, 9, 7, 4, 0, 5, 0, 9, 12, 14, 0, 12, 9, 7, 7, 0, 11, 14, 0, 11, 0];
+  tune.forEach((n, i) => n && bell(out, { at: (i * PARTY_BEAT) / 2, length: 0.36, freq: 523 * 2 ** (n / 12), gain: 0.42, parts: [1, 2, 3.01], decay: 6 }));
+  roots.forEach((f, bar) => {
+    const at = bar * 4 * PARTY_BEAT;
+    [0, 1.5, 2, 3.5].forEach((b) => tone(out, { at: at + b * PARTY_BEAT, length: 0.34, freq: b === 3.5 ? f * 0.75 : f / 2, wave: 'tri', gain: 0.55, decay: 4 }));
+    // Off-beat ukulele.
+    [0.5, 1.5, 2.5, 3.5].forEach((b) => [1, 1.26, 1.5].forEach((k) => pluck(out, { at: at + b * PARTY_BEAT, length: 0.22, freq: f * k, gain: 0.2 })));
+    [0, 1, 2, 3].forEach((b) => tone(out, { at: at + b * PARTY_BEAT, length: 0.16, freq: [130, 48], gain: 0.7, decay: 5 }));
+    [1, 3].forEach((b) => noise(out, { at: at + b * PARTY_BEAT, length: 0.12, freq: 1800, gain: 0.35, decay: 6 }));
+    for (let e = 0; e < 8; e++) noise(out, { at: at + (e * PARTY_BEAT) / 2, length: 0.05, freq: 4500, type: 'high', gain: e % 2 ? 0.22 : 0.1 });
+  });
+};
+
 const giggle = ({ pitch, size }) =>
   make(
     0.8,
@@ -236,6 +254,10 @@ const SOUNDS = {
       [`${who}Yum`, [0.5, yum(v)]],
     ]),
   ),
+  // The pool
+  bigSplash: [0.6, make(1.1, T({ length: 0.25, freq: [170, 55], gain: 0.9, decay: 4 }), N({ length: 1.05, freq: [2800, 1300, 500], decay: 4 }), N({ at: 0.22, length: 0.8, freq: [3600, 1800], type: 'high', gain: 0.35, attack: 0.1, decay: 3 }), each([0.3, 0.42, 0.55, 0.7], (at, i) => T({ at, length: 0.08, freq: [450 + i * 130, 1000 + i * 160], gain: 0.25 })))],
+  cheer: [0.4, make(1.3, each([0, 0.05, 0.11, 0.02, 0.14], (at, i) => V({ at, length: 1.1, freq: [300 + i * 55, 430 + i * 60, 390 + i * 50], vowel: i % 2 ? 'ee' : 'ah', size: 1.2 + i * 0.08, gain: 0.5, breath: 0.15, attack: 0.08, decay: 1.4, vibrato: 0.03 })), N({ length: 1.25, freq: 2200, q: 0.8, wobble: 0.7, wobbleRate: 19, attack: 0.1, decay: 1.6, gain: 0.35 }))],
+  poolParty: [0.42, make(PARTY_BEAT * 16, party)],
 };
 
 /** 16-bit mono .wav: no lead-in silence, and Android plays it without a decoder. */

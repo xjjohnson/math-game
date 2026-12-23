@@ -31,6 +31,7 @@ export const SIGNS: Partial<Record<LotKind, { text: string; x: number; y: number
   bakery: { text: 'Bakery', x: 162, y: 147, w: 128, color: TRIM, ink: INK },
   library: { text: 'Library', x: 180, y: 108, w: 136, color: TRIM, ink: INK },
   park: { text: 'Park', x: 190, y: 52, w: 128, color: TRIM, ink: INK },
+  pool: { text: 'Pool', x: 106, y: 112, w: 116, color: BRIGHT.blue, ink: '#FFFFFF' },
   farm: { text: 'Farm', x: 180, y: 142, w: 116, color: TRIM, ink: INK },
   soon: { text: 'Coming soon', x: 140, y: 62, w: 196, color: TRIM, ink: INK },
   wash: { text: 'Car wash', x: 160, y: 22, w: 164, color: BRIGHT.pink, ink: '#FFFFFF' },
@@ -286,6 +287,44 @@ function ParkGate({ open, night }: Look) {
   );
 }
 
+function PoolFront({ open, night }: Look) {
+  const { x, y, w, h } = FRONTS.pool.door!;
+  return (
+    <G>
+      {/* Over the fence: a palm tree, a parasol, and the slide with its tower */}
+      {P('M212,298 Q206,200 222,112 L234,114 Q222,200 230,298 Z', SOFT.wood)}
+      {['M228,112 Q190,70 158,96 Q194,88 228,112 Z', 'M228,112 Q204,52 172,48 Q210,68 228,112 Z', 'M228,112 Q262,66 296,92 Q260,88 228,112 Z', 'M228,112 Q250,50 286,46 Q248,68 228,112 Z'].map((d) => (
+        <G key={d}>{P(d, '#5DB46A')}</G>
+      ))}
+      {P('M344,298 V88 M396,298 V88 M344,130 H396 M344,166 H396 M344,202 H396')}
+      {P('M334,88 L370,46 L406,88 Z', BRIGHT.orange)}
+      <Path d="M344,112 C300,112 330,196 262,214" fill="none" stroke={INK} strokeWidth={30} strokeLinecap="round" />
+      <Path d="M344,112 C300,112 330,196 262,214" fill="none" stroke={BRIGHT.pink} strokeWidth={24} strokeLinecap="round" />
+      <Path d="M344,108 C304,108 330,190 266,208" fill="none" stroke="#9BE0F7" strokeWidth={7} strokeLinecap="round" />
+      <Fence x={176} w={238} />
+      {/* The way in, striped like a beach hut */}
+      {R(22, 104, 168, 195, 4, TRIM)}
+      {[22, 70, 118, 166].map((sx) => (
+        <Rect key={sx} x={sx + 2} y={106} width={20} height={191} fill="#7FD0F2" />
+      ))}
+      {P('M10,108 L106,50 L202,108 Z', BRIGHT.yellow)}
+      {C(106, 88, 13, BRIGHT.red)}
+      {P('M106,75 V101 M93,88 H119')}
+      {R(x - 7, y - 7, w + 14, h + 7, 5, TRIM)}
+      <Rect x={x} y={y} width={w} height={h} fill={open ? '#9BE0F7' : night ? '#3F6C96' : '#D9F3FD'} />
+      {open ? <Path d={`M${x + 4},${y + h - 2} Q${x + w / 2},${y + h * 0.6} ${x + w - 4},${y + h - 2} Z`} fill={SOFT.sand} /> : null}
+      {/* A curtain of beads that parts when someone goes in */}
+      {Array.from({ length: 7 }, (_, i) => {
+        const bx = x + 6 + i * ((w - 12) / 6);
+        const to = open ? (i < 3.5 ? x + 6 + i * 4 : x + w - 6 - (6 - i) * 4) : bx;
+        return <Path key={i} d={`M${bx},${y} Q${bx},${y + 40} ${to},${y + h - 14}`} fill="none" stroke={[BRIGHT.pink, BRIGHT.yellow, BRIGHT.blue, BRIGHT.green][i % 4]} strokeWidth={6} strokeDasharray="1 10" strokeLinecap="round" />;
+      })}
+      {R(x, y, w, h, 3, 'none')}
+      {R(x - 12, y + h - 7, w + 24, 8, 3, SOFT.stone)}
+    </G>
+  );
+}
+
 function Farm(look: Look) {
   const wall = '#D9604C';
   const { x, y, w, h } = FRONTS.farm.door!;
@@ -383,6 +422,7 @@ const DRAW: Record<Exclude<LotKind, 'home'>, (look: Look) => ReactNode> = {
   bakery: Bakery,
   library: Library,
   park: ParkGate,
+  pool: PoolFront,
   farm: Farm,
   soon: Soon,
   wash: Wash,

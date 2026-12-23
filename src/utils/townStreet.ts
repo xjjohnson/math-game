@@ -23,7 +23,7 @@ export const STREETS: Record<StreetId, TownStreetDef> = {
   school: { id: 'school', name: 'School Street', lots: ['school', 'shop'], fountain: 'right', left: 'park', right: 'bakery' },
   bakery: { id: 'bakery', name: 'Bakery Street', lots: ['bakery', 'library'], fountain: 'left', left: 'school', right: 'home' },
   home: { id: 'home', name: 'Home Street', lots: ['home', 'farm', 'soon-2'], left: 'park', right: 'bakery' },
-  park: { id: 'park', name: 'Park Street', lots: ['park', 'soon-1', 'wash', 'pump'], left: 'school', right: 'home' },
+  park: { id: 'park', name: 'Park Street', lots: ['park', 'pool', 'wash', 'pump'], left: 'school', right: 'home' },
 };
 
 export const streetOf = (lotId: string): StreetId => (Object.values(STREETS).find((s) => s.lots.includes(lotId)) ?? STREETS.home).id;
@@ -36,6 +36,7 @@ export const FRONTS: Record<LotKind, { w: number; h: number; door?: { x: number;
   library: { w: 360, h: 314, door: { x: 143, y: 196, w: 74, h: 118 } },
   park: { w: 380, h: 300, door: { x: 142, y: 160, w: 96, h: 140 } },
   farm: { w: 380, h: 340, door: { x: 130, y: 200, w: 100, h: 140 } },
+  pool: { w: 420, h: 300, door: { x: 60, y: 172, w: 92, h: 128 } },
   // The same picture as the house on the first screen (HOUSE_BOX), a little bigger.
   home: { w: 405, h: 351, door: { x: 84, y: 192, w: 78, h: 159 } },
   soon: { w: 280, h: 200 },
@@ -187,4 +188,4 @@ export function bunch(s: Spot, people: number, dir: 1 | -1, plan: TownStreetPlan
 /** Walking speed: how long a walk of `far` points takes, by how tall people are. Long walks go at a jog. */
 export const walkMs = (far: number, grownUp: number): number => Math.round(clamp((far / (grownUp * 2.6)) * 1000, 260, 3200));
 
-export const isBuilding = (kind: LotKind): kind is BuildingId => kind !== 'home' && kind !== 'wash' && kind !== 'pump' && kind !== 'soon';
+export const isBuilding = (kind: LotKind): kind is BuildingId => kind !== 'home' && kind !== 'pool' && kind !== 'wash' && kind !== 'pump' && kind !== 'soon';
