@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { CommunityView } from '@/components/community/CommunityView';
 import { townSession } from '@/services/townSession';
 import { useActiveProfile, useProfiles } from '@/store/profiles';
+import { thingsNews } from '@/utils/homeCompany';
 import { homeParts } from '@/utils/homeVisit';
 import { allGranted, checkPermissions, devicePermissions } from '@/utils/nearbyPermissions';
 import { Nearby } from '../../modules/math-nearby';
@@ -34,7 +35,18 @@ export function TownScreen() {
       const me = s.profiles.find((p) => p.id === s.activeProfileId);
       return me ? homeParts(me) : [];
     });
+    // And while they look around it, they see what this player puts out, moves or changes there.
+    const thingsNow = (s = useProfiles.getState()) => s.profiles.find((p) => p.id === s.activeProfileId)?.room.things ?? [];
+    let before = thingsNow();
+    const unwatch = useProfiles.subscribe((s) => {
+      const now = thingsNow(s);
+      if (now === before) return;
+      const { put, gone } = thingsNews(before, now);
+      before = now;
+      if (put.length || gone.length) townSession().homeChanged(put, gone);
+    });
     return () => {
+      unwatch();
       townSession().setHomeSource(null);
       townSession().stop();
     };
