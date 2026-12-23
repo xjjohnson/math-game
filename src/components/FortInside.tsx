@@ -13,6 +13,7 @@ import { PersonFigure } from '@/components/PersonFigure';
 import { INK } from '@/constants/artStyle';
 import { BLANKETS, findBlanket, type BlanketId, type FortExtra, type FortExtraId } from '@/constants/fort';
 import { BUDDY_SIZE } from '@/constants/room';
+import { buddyTall } from '@/constants/sizes';
 import { useMotion } from '@/hooks/useAccessibility';
 import { useMultiDrag } from '@/hooks/useMultiDrag';
 
@@ -419,7 +420,9 @@ export function FortInside({ width: w, height: h, blanket, buddies, extras, next
                   {b.person ? (
                     <PersonFigure look={b.person.look} size={fig} dressed={b.person.dressed} gift={b.gift} alive asleep={sleeping} mood={held ? 'happy' : b.mood} wave={bump?.kind === 'hop' ? bump.n : undefined} />
                   ) : (
-                    <BuddyFigure value={b.emoji} size={fig} fur={b.fur} belly={b.belly} dressed={b.dressed} gift={b.gift} mood={held ? 'happy' : b.mood} wave={bump?.kind === 'hop' ? bump.n : undefined} />
+                    <View style={styles.stand}>
+                      <BuddyFigure value={b.emoji} size={Math.round(fig * buddyTall(b.emoji))} fur={b.fur} belly={b.belly} dressed={b.dressed} gift={b.gift} asleep={sleeping} mood={held ? 'happy' : b.mood} wave={bump?.kind === 'hop' ? bump.n : undefined} />
+                    </View>
                   )}
                 </Lively>
                 {sleeping ? (
@@ -534,6 +537,8 @@ export function FortInside({ width: w, height: h, blanket, buddies, extras, next
 }
 
 const styles = StyleSheet.create({
+  /** A smaller buddy stands on the same floor line. */
+  stand: { flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
   inside: { backgroundColor: '#3A2A33', overflow: 'hidden' },
   sag: { backgroundColor: 'rgba(0,0,0,0.18)', borderBottomLeftRadius: 999, borderBottomRightRadius: 999 },
   floor: { backgroundColor: '#8C6D5A', borderTopWidth: 4, borderColor: OUTLINE },

@@ -9,6 +9,7 @@ import type { HomeBuddy } from '@/components/BuddyRoom';
 import { Drifting, Flicker, FloatUp, Glide, Lively, type BounceKind } from '@/components/Motion';
 import { PersonFigure } from '@/components/PersonFigure';
 import { BUDDY_SIZE } from '@/constants/room';
+import { buddyTall } from '@/constants/sizes';
 import { useMotion } from '@/hooks/useAccessibility';
 import { useMultiDrag } from '@/hooks/useMultiDrag';
 import { INK, shade, tint } from '@/constants/artStyle';
@@ -425,7 +426,7 @@ export function TreeHouseInside({ width: w, height: h, buddies, coinsReady, onEv
                     {who.person ? (
                       <PersonFigure look={who.person.look} size={fs} dressed={who.person.dressed} gift={null} alive asleep={!lights} mood={who.mood} />
                     ) : (
-                      <BuddyFigure value={who.emoji} size={fs} fur={who.fur} belly={who.belly} dressed={who.dressed} gift={null} mood={who.mood} />
+                      <BuddyFigure value={who.emoji} size={fs} fur={who.fur} belly={who.belly} dressed={who.dressed} gift={null} asleep={!lights} mood={who.mood} />
                     )}
                   </Lively>
                 </View>
@@ -464,7 +465,9 @@ export function TreeHouseInside({ width: w, height: h, buddies, coinsReady, onEv
                   {b.person ? (
                     <PersonFigure look={b.person.look} size={fig} dressed={b.person.dressed} gift={b.gift} alive mood={held ? 'happy' : b.mood} wave={bump?.kind === 'hop' ? bump.n : undefined} />
                   ) : (
-                    <BuddyFigure value={b.emoji} size={fig} fur={b.fur} belly={b.belly} dressed={b.dressed} gift={b.gift} mood={held ? 'happy' : b.mood} wave={bump?.kind === 'hop' ? bump.n : undefined} />
+                    <View style={styles.stand}>
+                      <BuddyFigure value={b.emoji} size={Math.round(fig * buddyTall(b.emoji))} fur={b.fur} belly={b.belly} dressed={b.dressed} gift={b.gift} mood={held ? 'happy' : b.mood} wave={bump?.kind === 'hop' ? bump.n : undefined} />
+                    </View>
                   )}
                 </Lively>
               </View>
@@ -554,6 +557,8 @@ function BagCover({ color, length, height, from }: { color: string; length: numb
 }
 
 const styles = StyleSheet.create({
+  /** A smaller buddy stands on the same floor line. */
+  stand: { flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
   inside: { backgroundColor: '#B07A4F', overflow: 'hidden' },
   plank: { flex: 1, borderRightWidth: 2, borderColor: 'rgba(0,0,0,0.15)' },
   dim: { backgroundColor: 'rgba(16, 18, 52, 0.4)' },

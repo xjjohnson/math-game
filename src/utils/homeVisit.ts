@@ -1,6 +1,6 @@
 import type { Dressed } from '@/components/BuddyFigure';
 import type { HomeBuddy } from '@/components/BuddyRoom';
-import { BODY_COLORS, DEFAULT_BODY, findWearable } from '@/constants/wardrobe';
+import { AVATAR_BODY, BODY_COLORS, DEFAULT_BODY, findWearable } from '@/constants/wardrobe';
 import { itemsIn } from '@/constants/shop';
 import type { AreaPaint, HouseRoom, Profile, Room, RoomThing } from '@/types';
 import { buddyHearts, buddyLevel, giftForLevel } from '@/utils/buddy';
@@ -81,7 +81,7 @@ export function guestsOf(profile: Profile, brought: string[], chosen: boolean): 
     ? brought.flatMap((v) => owned.filter((o) => o.category === 'companion' && o.companion.emoji === v).slice(0, 1))
     : owned.filter((o) => o.id === profile.equipped.companion);
   const avatarItem = owned.find((o) => o.category === 'companion' && o.companion.emoji === profile.avatar);
-  const meBody = (avatarItem && BODY_COLORS[avatarItem.id]) ?? DEFAULT_BODY;
+  const meBody = (avatarItem && BODY_COLORS[avatarItem.id]) ?? AVATAR_BODY[profile.avatar] ?? DEFAULT_BODY;
   const screen = 1 / ROOM_SPAN;
   const spot = (n: number) => ({ x: (0.28 + 0.14 * n) * screen, y: 0.92 });
   const me: HomeBuddy = { id: GUEST_ME, emoji: profile.avatar, gift: null, name: 'You', spot: spot(0), ...meBody, dressed: {} };

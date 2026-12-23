@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, Ellipse, G, Line, Path, Polygon, Rect } from 'react-native-svg';
 
+import { HOME_DRAWINGS } from '@/components/homeDrawings';
 import { KITCHEN_DRAWINGS, type Draw, type Kit } from '@/components/kitchenDrawings';
 import { DUMPLINGS, type DumplingLook } from '@/constants/dumplings';
 import { BRIGHT, INK, inkWidth, shade, SHINE, SOFT, tint } from '@/constants/artStyle';
@@ -50,6 +51,7 @@ const dumpling = (d: DumplingLook): Draw => ({ o }) => (
 
 export const DRAWINGS: Record<string, Draw> = {
   ...KITCHEN_DRAWINGS,
+  ...HOME_DRAWINGS,
   ...Object.fromEntries(DUMPLINGS.map((d) => [d.id, dumpling(d)])),
   couch: ({ o }) => (
     <G>

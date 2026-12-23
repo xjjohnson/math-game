@@ -2,6 +2,8 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { Text } from '@/components/AppText';
+import { SCENERY } from '@/components/townDrawings';
+import { Drawing } from '@/components/TownThing';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { Belt, Lively, Rumble, Spin, Swing } from '@/components/Motion';
@@ -151,10 +153,12 @@ function Street({ w, h, floorY, screenW, onDoor }: { w: number; h: number; floor
   return (
     <>
       {[0.04, 0.3, 0.55, 0.8].map((x, i) => (
-        <Box key={x} w={w} h={h} x={x} y={0.06 + (i % 2) * 0.05}><Text style={i === 0 ? styles.sun : styles.cloud}>{i === 0 ? '☀️' : '☁️'}</Text></Box>
+        <Box key={x} w={w} h={h} x={x} y={0.06 + (i % 2) * 0.05}><Drawing draw={i === 0 ? SCENERY.sun : SCENERY.cloud} size={58} /></Box>
       ))}
       {Array.from({ length: BUILDINGS.length + 1 }, (_, i) => (
-        <Text key={i} style={[styles.tree, { left: i * gap + gap * 0.02, top: floorY - h * 0.1 }]}>{i % 2 ? '🌳' : '🌷'}</Text>
+        <View key={i} style={[styles.tree, { left: i * gap + gap * 0.02, top: floorY - (i % 2 ? h * 0.16 : h * 0.07) }]}>
+          <Drawing draw={i % 2 ? SCENERY.tree : SCENERY.tulip} size={i % 2 ? h * 0.18 : h * 0.08} />
+        </View>
       ))}
       {BUILDINGS.map((b, i) => {
         const bw = Math.min(gap * 0.7, screenW * 0.5);
@@ -264,7 +268,9 @@ function School({ w, h, on, tap, onDrawing, onEasel }: Part & { onDrawing?: (dra
           <Text key={i} style={styles.numberLineText}>{i}</Text>
         ))}
       </View>
-      <Text style={[styles.clock, { left: 0.69 * w, top: 0.25 * h }]}>🕒</Text>
+      <View style={[styles.clock, { left: 0.69 * w, top: 0.25 * h }]}>
+        <Drawing draw={SCENERY.clock} size={44} />
+      </View>
 
       {/* The chalkboard: draw on it with your fingers */}
       <Chalkboard left={b.x0 * w} top={b.top * h} width={(b.x1 - b.x0) * w} height={(b.bottom - b.top) * h} onDrawing={onDrawing} />
@@ -298,9 +304,9 @@ function School({ w, h, on, tap, onDrawing, onEasel }: Part & { onDrawing?: (dra
       <View style={[styles.colorRug, rect(w, h, c.x0 + 0.01, c.x1 - 0.01, 0.7, 0.82)]} />
       <Sign w={w} h={h} x={c.x0 + 0.005} y={0.08} text="🎨 Color corner" />
       <View style={[rect(w, h, c.x0 + 0.01, c.x1 - 0.01, 0.2, 0.3), styles.artWall]}>
-        {['🌈', '🦋', '🏠', '🌻'].map((e) => (
+        {(['rainbow', 'butterfly', 'house', 'sunflower'] as const).map((e) => (
           <View key={e} style={[edge, styles.artPaper]}>
-            <Text style={styles.artText}>{e}</Text>
+            <Drawing draw={SCENERY[e]} size={30} />
           </View>
         ))}
       </View>
@@ -400,7 +406,7 @@ function Bakery({ w, h, on, tap }: Part) {
   return (
     <>
       <Sign w={w} h={h} x={0.22} y={0.1} text="🥐 Bakery" />
-      <View style={[edge, styles.bigWindow, rect(w, h, 0.63, 0.77, 0.1, 0.21)]}><Text style={styles.sun}>☀️</Text></View>
+      <View style={[edge, styles.bigWindow, rect(w, h, 0.63, 0.77, 0.1, 0.21)]}><Drawing draw={SCENERY.sun} size={58} /></View>
 
       {/* Back counter with tiles above */}
       <View style={[rect(w, h, BAKERY.counter.x0, BAKERY.counter.x1, BAKERY.counter.top - 0.12, BAKERY.counter.top), styles.tiles]} />
@@ -547,9 +553,9 @@ function Park({ w, h, floorY, on, tap, riding }: Part & { riding: number[] }) {
   const angle = (Math.atan2(drop, run) * 180) / Math.PI;
   return (
     <>
-      <Box w={w} h={h} x={0.02} y={0.07}><Text style={styles.sun}>☀️</Text></Box>
+      <Box w={w} h={h} x={0.02} y={0.07}><Drawing draw={SCENERY.sun} size={58} /></Box>
       {[0.25, 0.47, 0.7, 0.9].map((x, i) => (
-        <Box key={x} w={w} h={h} x={x} y={0.08 + (i % 2) * 0.06}><Text style={styles.cloud}>☁️</Text></Box>
+        <Box key={x} w={w} h={h} x={x} y={0.08 + (i % 2) * 0.06}><Drawing draw={SCENERY.cloud} size={58} /></Box>
       ))}
       <View style={{ position: 'absolute', left: -w * 0.05, top: floorY - h * 0.14, width: w * 0.4, height: h * 0.4, borderRadius: w, backgroundColor: '#8BD17C' }} />
       <View style={{ position: 'absolute', left: w * 0.5, top: floorY - h * 0.1, width: w * 0.45, height: h * 0.4, borderRadius: w, backgroundColor: '#8BD17C' }} />
@@ -641,9 +647,9 @@ function Farm({ w, h, floorY, on, tap }: Part) {
   const mill = { x: 0.865, top: 0.22 };
   return (
     <>
-      <Box w={w} h={h} x={0.015} y={0.06}><Text style={styles.sun}>☀️</Text></Box>
+      <Box w={w} h={h} x={0.015} y={0.06}><Drawing draw={SCENERY.sun} size={58} /></Box>
       {[0.27, 0.5, 0.68, 0.95].map((x, i) => (
-        <Box key={x} w={w} h={h} x={x} y={0.07 + (i % 2) * 0.06}><Text style={styles.cloud}>☁️</Text></Box>
+        <Box key={x} w={w} h={h} x={x} y={0.07 + (i % 2) * 0.06}><Drawing draw={SCENERY.cloud} size={58} /></Box>
       ))}
       {/* Rolling hills behind the farm */}
       <View style={{ position: 'absolute', left: w * 0.2, top: floorY - h * 0.16, width: w * 0.45, height: h * 0.4, borderRadius: w, backgroundColor: '#AED581' }} />
@@ -722,9 +728,7 @@ function Farm({ w, h, floorY, on, tap }: Part) {
 }
 
 const styles = StyleSheet.create({
-  sun: { fontSize: 44 },
-  tree: { position: 'absolute', fontSize: 40 },
-  cloud: { fontSize: 44, opacity: 0.9 },
+  tree: { position: 'absolute' },
   exit: { position: 'absolute', backgroundColor: '#C68B5E', borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   exitText: { fontSize: 15, fontWeight: '800', color: '#fff', textAlign: 'center' },
   awning: { alignSelf: 'stretch', height: 10, opacity: 0.8, borderTopLeftRadius: 5, borderTopRightRadius: 5 },
@@ -772,14 +776,13 @@ const styles = StyleSheet.create({
   drawer: { backgroundColor: '#B0BEC5', borderRadius: 4 },
   numberLine: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', backgroundColor: '#FFFFFF', borderRadius: 6, borderWidth: 2, borderColor: LINE },
   numberLineText: { fontSize: 16, fontWeight: '900', color: '#1E88E5' },
-  clock: { position: 'absolute', fontSize: 34 },
+  clock: { position: 'absolute' },
   drawerFront: { margin: 8, height: 18, borderWidth: 2, borderColor: 'rgba(0,0,0,0.25)', borderRadius: 4 },
   bellButton: { backgroundColor: '#FFF3D6', borderRadius: 10, borderWidth: 2, borderColor: LINE, alignItems: 'center', justifyContent: 'center' },
   bellText: { fontSize: 12, fontWeight: '900', color: '#3B2B25', textAlign: 'center' },
   colorRug: { backgroundColor: '#FFCC80', borderRadius: 60, borderWidth: 3, borderColor: '#FB8C00' },
   artWall: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center' },
   artPaper: { backgroundColor: '#FFFFFF', borderRadius: 4, borderWidth: 2, paddingHorizontal: 4, paddingVertical: 2 },
-  artText: { fontSize: 22 },
   easelLeg: { position: 'absolute', top: '10%', bottom: 0, width: 6, backgroundColor: WOOD },
   easelPaper: { position: 'absolute', left: 0, right: 0, top: 0, height: '55%', backgroundColor: '#FFFFFF', borderRadius: 4, alignItems: 'center', justifyContent: 'center', padding: 4 },
   easelText: { fontSize: 13, fontWeight: '900', color: '#3B2B25', textAlign: 'center' },

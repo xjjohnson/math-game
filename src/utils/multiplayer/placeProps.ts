@@ -1,3 +1,4 @@
+import { townScale } from '@/constants/sizes';
 import { ingredientIndex, MADE_SLOTS } from '@/utils/bakery';
 import { SHELF_BOOKS } from '@/utils/libraryBooks';
 import type { TownPlace } from '@/utils/multiplayer/protocol';
@@ -54,7 +55,7 @@ export interface PropDef {
   egg?: boolean;
   /** Farm: the egg basket itself. */
   eggBasket?: boolean;
-  /** Farm: food an animal can eat (drop it on one). */
+  /** Farm: food an animal can eat (drop it on one). The farm's 🌾 is a bale of hay. */
   food?: boolean;
 }
 
@@ -216,52 +217,53 @@ const asIngredient = (keys: string[]) => (p: PropDef, i: number): PropDef => ({ 
 export const nestX = (i: number): number => FARM.coop.x0 + ((i + 0.5) * (FARM.coop.x1 - FARM.coop.x0)) / 3;
 
 /** The egg basket on the farm: drop eggs in it to count them. */
-export const EGG_BASKET: PropDef = { id: 'basket', emoji: '🧺', x: 0.475, y: 0.8, scale: 1.5, eggBasket: true };
+export const EGG_BASKET: PropDef = { id: 'basket', emoji: '🧺', x: 0.495, y: 0.8, scale: 1.5, eggBasket: true };
 /** The switch that keeps how many eggs are in the basket: x is the count over EGG_BASKET_MAX. */
 export const EGG_BASKET_SWITCH = 'basket';
 export const EGG_BASKET_MAX = 30;
 export const eggsToUnit = (n: number): number => clamp(Math.round(n), 0, EGG_BASKET_MAX) / EGG_BASKET_MAX;
 export const unitToEggs = (u: number): number => clamp(Math.round(u * EGG_BASKET_MAX), 0, EGG_BASKET_MAX);
 
-const animal = (id: string, emoji: string, x: number, y: number, says: string, scale = 1.5): PropDef => ({ id, emoji, x, y, says, scale });
+const animal = (id: string, emoji: string, x: number, y: number, says: string): PropDef => ({ id, emoji, x, y, says, scale: townScale(emoji) });
 const food = (id: string, emoji: string, x: number, y: number): PropDef => ({ id, emoji, x, y, food: true });
-const egg = (id: string, x: number, y: number): PropDef => ({ id, emoji: '🥚', x, y, egg: true });
+const egg = (id: string, x: number, y: number): PropDef => ({ id, emoji: '🥚', x, y, egg: true, scale: 0.8 });
 
 const FARM_PROPS: PropDef[] = [
   // In the barn: hay up in the loft, a cat asleep beside it, the horse and the cow below.
   food('hay1', '🌾', 0.07, FARM.barn.loft),
   food('hay2', '🌾', 0.11, FARM.barn.loft),
-  animal('cat', '🐈', 0.18, FARM.barn.loft, 'Meow!', 1.1),
-  animal('horse', '🐎', 0.08, 0.8, 'Neigh!', 2),
-  animal('cow', '🐄', 0.18, 0.86, 'Moo!', 2),
+  animal('cat', '🐈', 0.18, FARM.barn.loft, 'Meow!'),
+  animal('horse', '🐎', 0.125, 0.71, 'Neigh!'),
+  animal('cow', '🐄', 0.2, 0.86, 'Moo!'),
+  // The tractor is parked out front of the hen house, clear of the vegetables.
+  { id: 'tractor', emoji: '🚜', x: 0.393, y: 0.9, scale: townScale('🚜') },
   // The hen house: a rooster on the roof, hens on their nests, and eggs to collect.
-  animal('rooster', '🐓', 0.38, FARM.coop.top, 'Cock-a-doodle-doo!', 1.2),
-  animal('hen1', '🐔', nestX(0), FARM.coop.rows[0], 'Cluck cluck!', 1.1),
+  animal('rooster', '🐓', 0.38, FARM.coop.top, 'Cock-a-doodle-doo!'),
+  animal('hen1', '🐔', nestX(0), FARM.coop.rows[0], 'Cluck cluck!'),
   egg('egg1', nestX(1), FARM.coop.rows[0]),
-  animal('hen2', '🐔', nestX(2), FARM.coop.rows[0], 'Cluck cluck!', 1.1),
+  animal('hen2', '🐔', nestX(2), FARM.coop.rows[0], 'Cluck cluck!'),
   egg('egg2', nestX(0), FARM.coop.rows[1]),
   egg('egg3', nestX(1), FARM.coop.rows[1]),
-  animal('hen3', '🐔', nestX(2), FARM.coop.rows[1], 'Cluck cluck!', 1.1),
-  animal('chick1', '🐥', 0.34, 0.7, 'Peep peep!', 0.9),
-  animal('chick2', '🐤', 0.39, 0.73, 'Peep!', 0.9),
+  animal('hen3', '🐔', nestX(2), FARM.coop.rows[1], 'Cluck cluck!'),
+  animal('chick1', '🐥', 0.265, 0.73, 'Peep peep!'),
+  animal('chick2', '🐤', 0.295, 0.68, 'Peep!'),
   EGG_BASKET,
   // The pen: a pig in the mud, a sheep and a goat.
-  animal('pig', '🐖', 0.6, 0.8, 'Oink oink!', 1.7),
-  animal('sheep', '🐑', 0.535, 0.68, 'Baa!', 1.6),
-  animal('goat', '🐐', 0.69, 0.71, 'Maa!', 1.6),
-  animal('turkey', '🦃', 0.7, 0.88, 'Gobble gobble!', 1.4),
+  animal('pig', '🐖', 0.6, 0.8, 'Oink oink!'),
+  animal('sheep', '🐑', 0.535, 0.68, 'Baa!'),
+  animal('goat', '🐐', 0.69, 0.71, 'Maa!'),
+  animal('turkey', '🦃', 0.7, 0.88, 'Gobble gobble!'),
   // The duck pond.
-  animal('duck1', '🦆', 0.785, 0.74, 'Quack!', 1.2),
-  animal('duck2', '🦆', 0.835, 0.77, 'Quack quack!', 1.2),
-  animal('dog', '🐕', 0.8, 0.9, 'Woof woof!', 1.4),
-  // The vegetable patch, with a rabbit, and the tractor.
+  animal('duck1', '🦆', 0.785, 0.74, 'Quack!'),
+  animal('duck2', '🦆', 0.835, 0.77, 'Quack quack!'),
+  animal('dog', '🐕', 0.8, 0.9, 'Woof woof!'),
+  // The vegetable patch, with a rabbit.
   food('carrot1', '🥕', 0.895, 0.7),
   food('carrot2', '🥕', 0.915, 0.7),
   food('corn', '🌽', 0.94, 0.7),
   food('lettuce', '🥬', 0.965, 0.7),
   food('apple', '🍎', 0.875, 0.88),
-  animal('bunny', '🐇', 0.9, 0.82, 'Sniff sniff!', 1.2),
-  { id: 'tractor', emoji: '🚜', x: 0.95, y: 0.86, scale: 2.2 },
+  animal('bunny', '🐇', 0.9, 0.82, 'Sniff sniff!'),
   { id: 'fly', emoji: '🦋', x: 0.5, y: 0.4, float: true },
   { id: 'bee', emoji: '🐝', x: 0.93, y: 0.52, float: true },
 ];
@@ -334,7 +336,7 @@ export const PLACE_PROPS: Record<InsidePlace, PropDef[]> = {
     { id: 'sandwich', emoji: '🥪', x: 0.94, y: 0.75 },
     { id: 'melon', emoji: '🍉', x: 0.965, y: 0.79 },
     { id: 'ball', emoji: '⚽', x: 0.4, y: 0.88 },
-    { id: 'dog', emoji: '🐕', x: 0.2, y: 0.86 },
+    { id: 'dog', emoji: '🐕', x: 0.2, y: 0.86, scale: townScale('🐕') },
     { id: 'kite', emoji: '🪁', x: 0.3, y: 0.14, float: true },
     { id: 'balloon', emoji: '🎈', x: 0.62, y: 0.22, float: true },
     { id: 'fly', emoji: '🦋', x: 0.5, y: 0.42, float: true },
