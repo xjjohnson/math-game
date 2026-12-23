@@ -5,6 +5,7 @@ import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, wi
 import { Figure } from '@/components/Figure';
 import { GroundShadow } from '@/components/GroundShadow';
 import { Lively } from '@/components/Motion';
+import { NameTag } from '@/components/NameTag';
 import { useMotion } from '@/hooks/useAccessibility';
 import type { FigureLook } from '@/utils/figures';
 import { tripAt, tripMs, type Leg, type Spot } from '@/utils/pool';
@@ -32,13 +33,16 @@ interface Props {
   hops?: number;
   /** How near they are; nearer is drawn on top. */
   z: number;
+  /** A friend's name, over their head. Friends can't be dragged from here. */
+  tag?: string;
+  friend?: boolean;
 }
 
 /** How much of someone stays above the water, swimming and sitting in a float. */
 export const ABOVE = { swim: 0.6, float: 0.76 };
 
 /** Someone at the pool. The whole trip (up the ladder, down the slide) runs on the drawing thread. */
-export const PoolPerson = memo(function PoolPerson({ id, name, figure, size, trip, heldX, heldY, wet, riding, hops, z }: Props) {
+export const PoolPerson = memo(function PoolPerson({ id, name, figure, size, trip, heldX, heldY, wet, riding, hops, z, tag, friend }: Props) {
   const { animate } = useMotion();
   const held = heldX !== undefined && heldY !== undefined;
   const clock = useSharedValue(0);
@@ -92,7 +96,7 @@ export const PoolPerson = memo(function PoolPerson({ id, name, figure, size, tri
   const body = useMemo(() => <Figure figure={figure} size={size} wave={hops} happy={held || wet} />, [figure, size, hops, held, wet]);
 
   return (
-    <Animated.View style={[styles.spot, { zIndex: z, width: size, height: show, transformOrigin: held ? '50% 0%' : '50% 50%' }, look]} accessible accessibilityLabel={`${name}. Drag to move`}>
+    <Animated.View style={[styles.spot, { zIndex: z, width: size, height: show, transformOrigin: held ? '50% 0%' : '50% 50%' }, look]} accessible accessibilityLabel={friend ? name : `${name}. Drag to move`}>
       {wet || held ? null : <GroundShadow width={size * 0.42} style={{ left: size * 0.29, bottom: -size * 0.035 }} />}
       {/* The water hides everything below the clip. */}
       <View style={[{ width: size, height: show }, wet && !held && styles.clip]}>
@@ -100,6 +104,7 @@ export const PoolPerson = memo(function PoolPerson({ id, name, figure, size, tri
           {body}
         </Lively>
       </View>
+      {tag ? <NameTag name={tag} size={size} /> : null}
       {wet && !held && !riding ? <View style={[styles.ripple, { left: size * 0.14, width: size * 0.72, height: size * 0.13, bottom: -size * 0.065, borderRadius: size * 0.36 }]} /> : null}
     </Animated.View>
   );

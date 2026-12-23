@@ -20,6 +20,7 @@ import {
   type CarSpot,
   type ChalkStroke,
   type GameMessage,
+  type OnFoot,
   type PlayerInfo,
   type TownPerson,
   type TownPlace,
@@ -51,6 +52,8 @@ export interface TownState {
   skipped: string[];
   /** Friends' cars on the town roads, by player id (never this phone's own). */
   cars: Record<string, CarSpot>;
+  /** Friends out on foot at the pool or on a street, by player id (never this phone's own), and when each was last heard. */
+  feet: Record<string, OnFoot & { heard: number }>;
   /** The last honk at this player: who honked and when. */
   honked: { from: string; at: number } | null;
 }
@@ -110,6 +113,7 @@ const OFF: TownState = {
   reconnecting: false,
   skipped: [],
   cars: {},
+  feet: {},
   honked: null,
 };
 
@@ -388,7 +392,7 @@ export class TownSession {
     this.spots = kept;
     this.roster = [this.me];
     this.looking = false;
-    this.set({ myId: HOST_ID, found: [], reconnecting: false, joining: null, cars: {}, ...(notice ? { notice } : {}) });
+    this.set({ myId: HOST_ID, found: [], reconnecting: false, joining: null, cars: {}, feet: {}, ...(notice ? { notice } : {}) });
     try {
       await t.host(advertName(TOWN_MARK, this.token, `${stickerText(this.me.avatar)} ${this.me.name}`));
     } catch (e) {
@@ -462,6 +466,26 @@ export class TownSession {
   sendCar(car: CarSpot) {
     if (this.state.status === 'hosting') this.sendToGuests({ type: 'car', id: HOST_ID, car });
     else if (this.state.status === 'joined') this.send({ type: 'car', car });
+  }
+
+  // --- out on foot, at the pool and on the streets ---
+  private myFeet: OnFoot = { at: null, who: [] };
+
+  /** Where this player and their buddies are on foot: tell the friends (the host passes it on). */
+  setFeet(foot: OnFoot) {
+    this.myFeet = foot;
+    if (this.state.status === 'hosting') this.sendToGuests({ type: 'foot', id: HOST_ID, foot });
+    else if (this.state.status === 'joined') this.send({ type: 'foot', foot });
+  }
+
+  /** Not on foot any more, unless this player is already somewhere else, so screens can clean up in any order. */
+  clearFeet(at: OnFoot['at']) {
+    if (this.myFeet.at === at) this.setFeet({ at: null, who: [] });
+  }
+
+  private gotFeet(id: string, foot: OnFoot) {
+    if (id === this.state.myId) return;
+    this.set({ feet: { ...this.state.feet, [id]: { ...foot, heard: Date.now() } } });
   }
 
   /** Honk at a friend's car. */
@@ -690,6 +714,7 @@ export class TownSession {
             this.away.delete(back.id);
             this.roster = this.roster.filter((p) => p.id !== back.id);
             this.places.delete(back.id);
+            this.forgetFeet(back.id);
             this.clearSpots(back.id);
           }
         }
@@ -708,6 +733,9 @@ export class TownSession {
         this.send({ type: 'welcome', version: PROTOCOL_VERSION, you: id }, id);
         this.publish();
         void this.updateLooking();
+        // Who is out on foot, so the newcomer sees them at once.
+        if (this.myFeet.at) this.send({ type: 'foot', id: HOST_ID, foot: this.myFeet }, id);
+        for (const [from, { at, who }] of Object.entries(this.state.feet)) if (at && from !== id) this.send({ type: 'foot', id: from, foot: { at, who } }, id);
         // The newcomer's chalkboard gets what is on this one, added to what it already has
         // (it sends its own lines over too).
         for (const stroke of this.board.getStrokes()) this.send({ type: 'chalk', stroke }, id);
@@ -767,6 +795,11 @@ export class TownSession {
         this.gotCar(id, message.car);
         this.sendToGuests({ type: 'car', id, car: message.car }, id);
         break;
+      case 'foot':
+        if (!this.roster.some((p) => p.id === id)) return;
+        this.gotFeet(id, message.foot);
+        this.sendToGuests({ type: 'foot', id, foot: message.foot }, id);
+        break;
       case 'honk':
         if (!this.roster.some((p) => p.id === id)) return;
         if (message.to === HOST_ID) this.gotHonk(id);
@@ -804,6 +837,7 @@ export class TownSession {
         // Tell the host where we are as soon as we're in, then where my pieces are.
         if (this.place) this.send({ type: 'visit', place: this.place });
         for (const [id, spot] of mine) this.send({ type: 'move', id, ...spot });
+        if (this.myFeet.at) this.send({ type: 'foot', foot: this.myFeet });
         // My chalk lines join the host's board.
         for (const stroke of this.board.getStrokes()) this.send({ type: 'chalk', stroke });
         // If the host has no picture on its easel, mine goes up for everyone.
@@ -829,7 +863,8 @@ export class TownSession {
         for (const [id, spot] of Object.entries(this.state.spots)) if (!isSharedPiece(id) && ownerOf(id) === me && !spots[id]) spots[id] = spot;
         const here = new Set(message.people.map((p) => p.id));
         const cars = Object.fromEntries(Object.entries(this.state.cars).filter(([id]) => here.has(id)));
-        this.set({ people: message.people, spots, cars });
+        const feet = Object.fromEntries(Object.entries(this.state.feet).filter(([id]) => here.has(id)));
+        this.set({ people: message.people, spots, cars, feet });
         break;
       }
       case 'move':
@@ -840,6 +875,9 @@ export class TownSession {
         break;
       case 'car':
         if (message.id) this.gotCar(message.id, message.car);
+        break;
+      case 'foot':
+        if (message.id) this.gotFeet(message.id, message.foot);
         break;
       case 'honk':
         if (message.to === this.state.myId && message.from) this.gotHonk(message.from);
@@ -877,6 +915,7 @@ export class TownSession {
   }
 
   private drop(id: string) {
+    this.forgetFeet(id);
     if (this.state.cars[id]) {
       const { [id]: _gone, ...cars } = this.state.cars;
       this.set({ cars });
@@ -887,6 +926,12 @@ export class TownSession {
     this.publish();
     // Everyone left: look for friends' visits again.
     void this.updateLooking();
+  }
+
+  private forgetFeet(id: string) {
+    if (!this.state.feet[id]) return;
+    const { [id]: _gone, ...feet } = this.state.feet;
+    this.set({ feet });
   }
 
   /** Forget where a player's person and buddies were put. */

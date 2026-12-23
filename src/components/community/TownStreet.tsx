@@ -15,11 +15,15 @@ import { INK, SOFT } from '@/constants/artStyle';
 import { findCar } from '@/constants/cars';
 import { voiceOf, voiceSound } from '@/constants/sounds';
 import { useMotion } from '@/hooks/useAccessibility';
+import { useFriendsOut, type FriendOut } from '@/hooks/useFriendsOut';
 import { useMultiDrag } from '@/hooks/useMultiDrag';
 import { ME, useWalkers } from '@/hooks/useWalkers';
+import { townSession } from '@/services/townSession';
 import { useActiveProfile } from '@/store/profiles';
 import { garageOf } from '@/utils/garage';
 import { playSound } from '@/utils/soundEffects';
+import type { FootStep } from '@/utils/multiplayer/protocol';
+import { besides, fromShare, HELD_MS, sameSteps, streetRulers, toShare } from '@/utils/outside';
 import type { BuildingId } from '@/utils/town';
 import { isDoor, type TownLot } from '@/utils/townLayout';
 import { bunch, carBox, comesInAt, FRONTS, isBuilding, onPavement, planTownStreet, SHORT, STREETS, streetOf, walkingTo, walkMs, type Going, type StreetId, type TownStreetPlan } from '@/utils/townStreet';
@@ -65,6 +69,8 @@ export function TownStreet({ parkedAt, night, onDoor, onLeave }: Props) {
   const car = useMemo(() => carBox(plan, parkedAt.id), [plan, parkedAt.id]);
 
   const cast = useWalkers();
+  const friends = useFriendsOut(street);
+  const rulers = useMemo(() => streetRulers(plan, h), [plan, h]);
 
   const carSpot = (at: TownStreetPlan): Spot => {
     const c = carBox(at, parkedAt.id);
@@ -241,6 +247,45 @@ export function TownStreet({ parkedAt, night, onDoor, onLeave }: Props) {
     },
   });
 
+  // Friends' phones are told where everyone of ours walks, and, a few times a second, where a finger carries them.
+  const [here, setHere] = useState(true);
+  useFocusEffect(
+    useCallback(() => {
+      setHere(true);
+      return () => setHere(false);
+    }, []),
+  );
+  const told = useRef<{ street: StreetId | null; who: FootStep[]; at: number }>({ street: null, who: [], at: 0 });
+  useEffect(() => {
+    if (!w || !here || !out.current) return;
+    const held = touch.dragAt;
+    const carrying = Object.keys(held).length > 0;
+    if (carrying && Date.now() - told.current.at < HELD_MS) return;
+    const who = cast.map(({ id }): FootStep => ({ ...(id === ME ? {} : { b: id }), ...toShare(held[id] ?? spotOf(id), rulers), a: held[id] ? 'held' : 'go', n: hops[id] ?? 0 }));
+    if (told.current.street === street && sameSteps(who, told.current.who)) return;
+    told.current = { street, who, at: Date.now() };
+    townSession().setFeet({ at: street, who });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cast, spots, hops, touch.dragAt, rulers, street, w, here]);
+  // Gone inside, into the car or round the corner: off this street for everyone.
+  useEffect(() => {
+    if (!here) return;
+    return () => {
+      told.current.street = null;
+      townSession().clearFeet(street);
+    };
+  }, [here, street]);
+
+  // Friends stand next to our own people, not on top of them.
+  const taken = cast.map((c) => spotOf(c.id));
+  const friendSpots = friends.map((f) => {
+    const spot = fromShare(f.step, rulers);
+    if (f.step.a === 'held') return spot;
+    const free = besides(onPavement(spot, plan), taken, plan.grownUp * 0.6, plan.walk.left, plan.walk.right);
+    taken.push(free);
+    return free;
+  });
+
   const fadeLook = useAnimatedStyle(() => ({ opacity: fade.value }));
   if (!profile) return null;
   const { left, right } = STREETS[street];
@@ -308,11 +353,14 @@ export function TownStreet({ parkedAt, night, onDoor, onLeave }: Props) {
             ) : null}
 
             <View style={StyleSheet.absoluteFill} pointerEvents="box-none" {...touch.handlers}>
+              {friends.map((f, i) => (
+                <FriendWalking key={f.id} friend={f} x={friendSpots[i].x} y={friendSpots[i].y} grownUp={plan.grownUp} />
+              ))}
               {cast.map(({ id, name, figure }) => {
                 const i = people.findIndex((q) => q.id === id);
                 const held = touch.dragAt[id];
                 const at = held ?? people[i].spot;
-                return <StreetPerson key={id} id={id} name={name} figure={figure} size={people[i].size} x={at.x} y={at.y} held={!!held} hops={hops[id]} slow={pace[id]} z={i + 1} />;
+                return <StreetPerson key={id} id={id} name={name} figure={figure} size={people[i].size} x={at.x} y={at.y} held={!!held} hops={hops[id]} slow={pace[id]} z={Math.round(people[i].spot.y) * 2 + 1} />;
               })}
             </View>
           </Animated.View>
@@ -329,6 +377,19 @@ export function TownStreet({ parkedAt, night, onDoor, onLeave }: Props) {
 
 const DAY = '#BFE6FF';
 const NIGHT = '#33467A';
+
+/** A friend, or their buddy, on the same street. They walk at a walking pace, and follow the finger when their player carries them. */
+const FriendWalking = memo(function FriendWalking({ friend, x, y, grownUp }: { friend: FriendOut; x: number; y: number; grownUp: number }) {
+  const { id, name, figure, tall, step, tag } = friend;
+  const held = step.a === 'held';
+  const last = useRef({ x, y, held, slow: 1 });
+  if (last.current.x !== x || last.current.y !== y) {
+    const far = Math.hypot(x - last.current.x, y - last.current.y);
+    // Put down, or carried along: quick. Otherwise as fast as their own phone walks them.
+    last.current = { x, y, held, slow: held ? HELD_MS / glideMs(far) : last.current.held ? 1 : walkMs(far, grownUp) / glideMs(far) };
+  }
+  return <StreetPerson id={id} name={name} figure={figure} size={Math.round(grownUp * tall)} x={x} y={y} held={false} hops={step.n || undefined} slow={last.current.slow} z={held ? 8000 : Math.round(y) * 2} tag={tag} friend />;
+});
 
 /** The words on a building, over its drawing. */
 function FrontSign({ lot, scale }: { lot: TownLot; scale: number }) {

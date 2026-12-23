@@ -5,6 +5,7 @@ import { Text } from '@/components/AppText';
 import { Figure } from '@/components/Figure';
 import { GroundShadow } from '@/components/GroundShadow';
 import { Glide, Lively } from '@/components/Motion';
+import { NameTag } from '@/components/NameTag';
 import { INK } from '@/constants/artStyle';
 import { colors } from '@/constants/theme';
 import type { FigureLook } from '@/utils/figures';
@@ -25,10 +26,13 @@ interface Props {
   slow?: number;
   /** Nearer people get a higher one, instead of being drawn later: moving a view under a finger can lose the touch. */
   z?: number;
+  /** A friend's name, over their head. Friends can't be dragged from here. */
+  tag?: string;
+  friend?: boolean;
 }
 
 /** Someone out on a street, at home or in town. Drawn again only when they change themselves, so carrying one stays smooth. */
-export const StreetPerson = memo(function StreetPerson({ id, name, figure, size, x, y, held, hops, gift, says, slow = 2.2, z }: Props) {
+export const StreetPerson = memo(function StreetPerson({ id, name, figure, size, x, y, held, hops, gift, says, slow = 2.2, z, tag, friend }: Props) {
   const body = useMemo(() => <Figure figure={figure} size={size} wave={hops} happy={held} gift={gift} />, [figure, size, hops, held, gift]);
   return (
     <Glide
@@ -39,13 +43,14 @@ export const StreetPerson = memo(function StreetPerson({ id, name, figure, size,
       dangle
       land
       grow={held ? 1.08 : 1}
-      accessibilityLabel={`${name}. Drag to move`}
+      accessibilityLabel={friend ? name : `${name}. Drag to move`}
       style={[{ width: size, height: size, zIndex: z }, held && styles.raised]}
     >
       <GroundShadow width={size * 0.42} hidden={held} style={{ left: size * 0.29, bottom: -size * 0.035 }} />
       <Lively height={size} seed={id} breathe={!held} bounce={hops} bounceKind="hop">
         {body}
       </Lively>
+      {tag ? <NameTag name={tag} size={size} /> : null}
       {says ? (
         <View pointerEvents="none" style={[styles.bubbleSpot, { left: size / 2 - 110, bottom: size + 4 }]}>
           <Text style={styles.bubble}>{says}</Text>
@@ -56,7 +61,7 @@ export const StreetPerson = memo(function StreetPerson({ id, name, figure, size,
 });
 
 const styles = StyleSheet.create({
-  raised: { zIndex: 50 },
+  raised: { zIndex: 9000 },
   bubbleSpot: { position: 'absolute', width: 220, alignItems: 'center' },
   bubble: {
     backgroundColor: '#FFFFFF',
