@@ -144,6 +144,8 @@ export interface Profile {
   treeHouseCoinsDay?: string;
   /** Parcels from finished rounds (utils/parcels.ts): how many came on `day`, and how many wait to be opened. Missing before the first. */
   parcels?: { day: string; earned: number; waiting: number };
+  /** The plain first screen with buttons instead of the street. Missing means by age: on for 6th grade and up. */
+  simpleHome?: boolean;
   /** Lolo the hidden axolotl: the last day found, how many days found, and if a parent switched it off. Missing until first found. */
   axolotl?: AxolotlState;
 }
@@ -249,6 +251,10 @@ export interface RoomThing extends RoomSpot {
   dish?: DishId;
   /** Used, and not washed yet. */
   dirty?: boolean;
+  /** In the backpack (utils/backpack.ts); `placed` is then false. */
+  packed?: boolean;
+  /** Borrowed from town on this local date ("YYYY-MM-DD"); it goes back overnight. */
+  borrowed?: string;
 }
 
 export type Drink = 'milk' | 'cocoa' | 'water' | 'tea';

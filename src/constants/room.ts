@@ -1,4 +1,5 @@
 import { builtFortItem, FORT_ITEM, FORT_PRICE, FORT_SHAPE } from '@/constants/fort';
+import { townItem } from '@/constants/townItems';
 import { DUMPLING_ITEMS } from '@/constants/dumplings';
 import { PRINTER_ITEM, printedItem } from '@/constants/printer';
 
@@ -387,7 +388,7 @@ export const MAX_THINGS_PER_ROOM = 40;
 export const BUDDY_SIZE = 0.38;
 
 export function findRoomItem(id: string): RoomItem | undefined {
-  return ROOM_ITEMS.find((item) => item.id === id) ?? printedItem(id) ?? builtFortItem(id);
+  return ROOM_ITEMS.find((item) => item.id === id) ?? printedItem(id) ?? builtFortItem(id) ?? townItem(id);
 }
 
 /** True when the shop sells the item in this month (0 = January). */

@@ -527,7 +527,7 @@ export function setPlaced(profile: Profile, key: string, placed: boolean, area =
   const spot = placed ? floorSpot(area, 1, at) : thing;
   return withRoom(profile, {
     ...room,
-    things: room.things.map((t) => (t.key === key ? { ...loose(t, spot), placed } : t)),
+    things: room.things.map((t) => (t.key === key ? { ...loose(t, spot), placed, packed: undefined } : t)),
   });
 }
 
