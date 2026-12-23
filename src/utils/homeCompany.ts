@@ -5,7 +5,7 @@
  */
 import type { HomeBuddy } from '@/components/BuddyRoom';
 import { ROOM_SPAN } from '@/constants/room';
-import type { BuddySpot } from '@/types';
+import type { BuddySpot, RoomThing } from '@/types';
 import { GUEST_ME, GUEST_PREFIX } from '@/utils/homeVisit';
 import type { InHouse } from '@/utils/multiplayer/protocol';
 import { besides } from '@/utils/outside';
@@ -81,4 +81,15 @@ export function buddiesNow(houses: Houses, of: string): HomeBuddy[] | null {
  */
 export function atTheirFeet(place: Placement, visiting: (id: string) => boolean): Placement {
   return place.on?.startsWith(BUDDY_KEY) && visiting(place.on.slice(BUDDY_KEY.length)) ? { x: place.x, y: 0.9 } : place;
+}
+
+/** What changed between two looks at a home's things: those put out, moved or changed, and the keys of those put away. */
+export function thingsNews(before: readonly RoomThing[], now: readonly RoomThing[]): { put: RoomThing[]; gone: string[] } {
+  const was = new Map(before.filter((t) => t.placed).map((t) => [t.key, t]));
+  const is = now.filter((t) => t.placed);
+  const still = new Set(is.map((t) => t.key));
+  return {
+    put: is.filter((t) => was.get(t.key) !== t && JSON.stringify(was.get(t.key)) !== JSON.stringify(t)),
+    gone: [...was.keys()].filter((key) => !still.has(key)),
+  };
 }
