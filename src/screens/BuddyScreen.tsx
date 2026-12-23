@@ -59,11 +59,14 @@ import {
 } from '@/constants/wardrobe';
 import { colors, fontSizes, radius, spacing } from '@/constants/theme';
 import { usePictures } from '@/store/paintings';
+import { CompanyPills } from '@/components/CompanyPills';
+import { useCompany } from '@/hooks/useCompany';
 import { useDropBox } from '@/hooks/useDropBox';
+import { useTownState } from '@/services/townSession';
 import { useActiveProfile, useProfiles } from '@/store/profiles';
 import type { Picture } from '@/utils/easel';
 import { useSettings } from '@/store/settings';
-import type { Operation, Problem, Profile, RoomThing } from '@/types';
+import type { BuddySpot, Operation, Problem, Profile, RoomThing } from '@/types';
 import {
   buddyCompanion,
   buddyHearts,
@@ -80,7 +83,8 @@ import {
   type CareAction,
 } from '@/utils/buddy';
 import { dateKey } from '@/utils/dates';
-import { homeBuddiesOf } from '@/utils/homeVisit';
+import { atTheirFeet, isCompany, roomBeside } from '@/utils/homeCompany';
+import { GUEST_ME, guestsOf, homeBuddiesOf } from '@/utils/homeVisit';
 import { generate } from '@/utils/mathEngine';
 import { BUDDY_KEY, buddiesHome, canRemoveRoom, FIXTURE_KEY, nextRoomPrice, roomName, thingLimit } from '@/utils/room';
 import { giftName, parcelsWaiting } from '@/utils/parcels';
@@ -195,6 +199,20 @@ export function BuddyScreen() {
   /** A face a buddy pulls for a moment on its own (eating, being given something), over its set one. */
   const [moment, setMoment] = useState<{ buddyId: string; mood: Mood } | null>(null);
   const momentTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** Friends visiting this home: who is here from this phone (the buddies, and the player, who shows while friends are over). */
+  const { myId } = useTownState();
+  const [mySpot, setMySpot] = useState<BuddySpot | null>(null);
+  const ownBuddies = profile ? homeBuddiesOf(profile).map((b) => (moment && b.id === moment.buddyId ? { ...b, mood: moment.mood } : b)) : [];
+  const myself = profile ? guestsOf(profile, [], true).map((b) => ({ ...b, spot: mySpot ?? b.spot })) : [];
+  const { pals } = useCompany(profile ? myId : undefined, [...ownBuddies, ...myself], profile?.name ?? '');
+  const visitors = pals.flatMap((p) => p.tag ?? []).join(' and ');
+  useEffect(() => {
+    if (!visitors) return;
+    playSound('ding');
+    // The player comes to the door too, next to whoever is standing there.
+    setMySpot((now) => now ?? roomBeside(myself[0].spot, [...ownBuddies, ...pals].map((b) => b.spot)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visitors]);
 
   useEffect(
     () => () => {
@@ -263,8 +281,9 @@ export function BuddyScreen() {
   }
 
   const buddyId = profile.equipped.companion;
+  const homeBuddies = [...ownBuddies, ...(pals.length ? myself : []), ...pals];
   const companion = buddyCompanion(profile);
-  const nameOf = (id: string) => owned.find((item) => item.id === id)?.name ?? 'Buddy';
+  const nameOf = (id: string) => homeBuddies.find((b) => isCompany(b.id) && b.id === id)?.name ?? owned.find((item) => item.id === id)?.name ?? 'Buddy';
   const name = buddyId ? nameOf(buddyId) : 'Buddy';
   const hearts = buddyHearts(profile, buddyId);
   const level = buddyLevel(hearts);
@@ -286,7 +305,11 @@ export function BuddyScreen() {
     return start ? `The ${what}` : what;
   };
   const home = buddiesHome(profile);
-  const homeBuddies = homeBuddiesOf(profile).map((b) => (moment && b.id === moment.buddyId ? { ...b, mood: moment.mood } : b));
+  /** Puts a buddy somewhere. The player is only here while friends are over, and friends move themselves, so neither is saved. */
+  const placeSomeone = (id: string, place: BuddySpot) => {
+    if (id === GUEST_ME) setMySpot({ x: place.x, y: place.y, ...(place.on ? { on: place.on } : {}) });
+    else if (!isCompany(id)) moveInRoom(profile.id, BUDDY_KEY + id, place);
+  };
 
   /** Makes another buddy the one you're with. The one before stays home where it stood. */
   const switchTo = (id: string) => {
@@ -390,6 +413,8 @@ export function BuddyScreen() {
   };
 
   const tapBuddy = (id: string) => {
+    if (id === GUEST_ME) return say("That's you! Drag yourself anywhere, even onto a seat.");
+    if (isCompany(id)) return say(`${nameOf(id)} says hi! 👋`);
     if (id !== buddyId) return switchTo(id);
     if (careToday(profile, dateKey()).pets < DAILY_PETS) doCare('pet', `❤️ ${name} loves that!`);
     else say(`${name} waves at you! 👋`);
@@ -479,7 +504,8 @@ export function BuddyScreen() {
           }}
           season={seasonOf(month)}
           tidying={tab === 'toys'}
-          onPlaceThing={(key, place) => {
+          onPlaceThing={(key, to) => {
+            const place = atTheirFeet(to, isCompany);
             moveInRoom(profile.id, key, place);
             const item = findRoomItem(profile.room.things.find((t) => t.key === key)?.itemId ?? '');
             const what = item?.name.toLowerCase() ?? 'thing';
@@ -492,7 +518,7 @@ export function BuddyScreen() {
             }
           }}
           onPlaceBuddy={(id, place) => {
-            moveInRoom(profile.id, BUDDY_KEY + id, place);
+            placeSomeone(id, place);
             const builtIn = place.on?.startsWith(FIXTURE_KEY) ? findBuiltInSeat(place.on.slice(FIXTURE_KEY.length)) : undefined;
             const seat = place.on && findRoomItem(profile.room.things.find((t) => t.key === place.on)?.itemId ?? '');
             if (builtIn) say(BUILT_IN_LINES[builtIn.id]?.(nameOf(id)) ?? `${nameOf(id)} is in the ${builtIn.name}.`);
@@ -683,6 +709,7 @@ export function BuddyScreen() {
               ) : null}
             </View>
           ) : null}
+          <CompanyPills pals={pals} onGo={(slot) => setArea(Math.min(house.length - 1, slot))} />
           {line && homeTips ? (
             <View style={styles.bubble}>
               <Text style={styles.bubbleText} accessibilityLiveRegion="polite">
@@ -793,7 +820,7 @@ export function BuddyScreen() {
                   if (!buddyId) return;
                   const item = findWearable(wearableId);
                   const target = findBuddy.current?.(pageX, pageY) ?? null;
-                  if (!item || !target || target === buddyId) {
+                  if (!item || !target || target === buddyId || isCompany(target)) {
                     say('Drop it on one of the people to give it to them!');
                     return;
                   }
@@ -942,7 +969,8 @@ export function BuddyScreen() {
             if (!send) return;
             // Sent to another room: it stands on that room's floor, near the middle.
             const x = slot + 0.18 + Math.random() * 0.12;
-            moveInRoom(profile.id, send, { x, y: send.startsWith(BUDDY_KEY) ? 0.92 : 0.88 });
+            if (send.startsWith(BUDDY_KEY)) placeSomeone(send.slice(BUDDY_KEY.length), { x, y: 0.92 });
+            else moveInRoom(profile.id, send, { x, y: 0.88 });
             say(`${sendName(send, true)} went to the ${house[slot] ? roomName(house[slot]).toLowerCase() : 'room'}!`);
           }}
           edit={

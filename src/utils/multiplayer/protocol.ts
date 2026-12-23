@@ -10,10 +10,11 @@ import {
   type NumberLevel,
   type PaintAction,
 } from '@/utils/easel';
-import { parseHomePart, type HomePart } from '@/utils/homeVisit';
+import type { HomeBuddy } from '@/components/BuddyRoom';
+import { parseHomePart, parseHomePeople, type HomePart } from '@/utils/homeVisit';
 
 /** Bump when messages change shape, so phones on different builds say so instead of misbehaving. */
-export const PROTOCOL_VERSION = 13;
+export const PROTOCOL_VERSION = 14;
 
 /**
  * The oldest version that can still play matches with this one. v5 only added
@@ -117,6 +118,18 @@ export interface OnFoot {
   who: FootStep[];
 }
 const FOOT_PLACES: readonly unknown[] = ['pool', 'school', 'bakery', 'home', 'park', null];
+
+/**
+ * The first version where everyone in the same buddy home sees each other (v14). A new message
+ * type that older phones ignore, so they can still visit; they just look around alone.
+ */
+export const HOUSE_VERSION = 14;
+
+/** Whose home a player is in (a player id, their own when they are at home; null for nobody's), and their people there. */
+export interface InHouse {
+  of: string | null;
+  who: HomeBuddy[];
+}
 
 /** Chalk colors on the school board; 0 is the eraser (it draws in the board's own green). */
 export const CHALK_COLORS = ['#2F5D46', '#FFFFFF', '#FFF176', '#F48FB1', '#81D4FA', '#FFB74D'] as const;
@@ -252,7 +265,9 @@ export type GameMessage =
   /** Town (v11): a honk at player `to`. The host passes it on, saying who it is `from`. */
   | { type: 'honk'; to: string; from?: string }
   /** Town (v13): a player and their buddies on foot. Guests send their own (no id); the host passes it on with the sender's id. */
-  | { type: 'foot'; id?: string; foot: OnFoot };
+  | { type: 'foot'; id?: string; foot: OnFoot }
+  /** Homes (v14): whose home a player is in, with their people. Guests send their own (no id); the host passes it on with the sender's id. */
+  | { type: 'house'; id?: string; house: InHouse };
 
 export function encodeMessage(message: GameMessage): string {
   return JSON.stringify(message);
@@ -428,6 +443,12 @@ export function parseMessage(text: string): GameMessage | null {
     }
     case 'honk':
       return isId(m.to) ? { type: 'honk', to: m.to, ...(isId(m.from) ? { from: m.from } : {}) } : null;
+    case 'house': {
+      const h = m.house as Record<string, unknown> | undefined;
+      if (!h || (h.of !== null && !isId(h.of))) return null;
+      const who = parseHomePeople(h.who);
+      return who ? { type: 'house', ...(isId(m.id) ? { id: m.id } : {}), house: { of: h.of, who } } : null;
+    }
     case 'foot': {
       const f = m.foot as Record<string, unknown> | undefined;
       if (!f || !FOOT_PLACES.includes(f.at) || !Array.isArray(f.who)) return null;

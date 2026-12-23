@@ -77,6 +77,8 @@ import type { Picture } from '@/utils/easel';
 import { BUDDY_KEY, FIXTURE_KEY, paintOf, startingHouse, type Placement } from '@/utils/room';
 import { INK, shade, SHADOW, tint } from '@/constants/artStyle';
 import { GroundShadow } from '@/components/GroundShadow';
+import { NameTag } from '@/components/NameTag';
+import { isPal } from '@/utils/homeCompany';
 import { Axolotl } from '@/components/Axolotl';
 import { HiddenLolo } from '@/components/AxolotlFind';
 import { colorOf, type HomeHideSpot } from '@/utils/axolotl';
@@ -130,6 +132,8 @@ export interface HomeBuddy {
   outfit?: Outfit;
   /** The face it shows right now (set in Feelings, or for a moment while eating or given something). */
   mood?: Mood;
+  /** Another player's name, shown over their head while they are in the same home. */
+  tag?: string;
 }
 
 interface Props {
@@ -603,7 +607,7 @@ export function BuddyRoom(props: Props) {
     if (tracks.current.size || Date.now() - lastTouch.current < IDLE_MS || tidying || treeOpen || props.fort) return;
     // Only those standing on the floor where they were put, in view. Anyone on a seat, a bed or a swing stays there.
     const left = scrollX.current;
-    const about = pieces.filter((p) => p.buddyId && !p.parent && !p.builtIn && !sliding.has(p.key) && p.x > left && p.x < left + view.width);
+    const about = pieces.filter((p) => p.buddyId && !isPal(p.buddyId) && !p.parent && !p.builtIn && !sliding.has(p.key) && p.x > left && p.x < left + view.width);
     const p = about[Math.floor(Math.random() * about.length)];
     const buddy = p?.buddyId ? buddyById.get(p.buddyId) : undefined;
     if (!p || !buddy) return;
@@ -997,8 +1001,9 @@ export function BuddyRoom(props: Props) {
   const callIn = (fort: Piece) => {
     const ledge = ledgeOf(fort) ?? fort.y;
     const span = Math.max(0, fort.width - BUDDY_SIZE * size.unit * 0.6);
-    buddies.forEach((b, i) => {
-      const x = fort.x - span / 2 + span * (buddies.length === 1 ? 0.5 : i / (buddies.length - 1));
+    const ours = buddies.filter((b) => !isPal(b.id));
+    ours.forEach((b, i) => {
+      const x = fort.x - span / 2 + span * (ours.length === 1 ? 0.5 : i / (ours.length - 1));
       onPlaceBuddy(b.id, { x: x / size.width, y: ledge / size.height, on: fort.key });
     });
   };
@@ -1011,8 +1016,9 @@ export function BuddyRoom(props: Props) {
     if (yard < 0) return;
     const left = (yard * size.areaWidth + seat.left * size.screen) / size.areaWidth;
     const span = (seat.width * size.screen) / size.areaWidth;
-    buddies.forEach((b, i) => {
-      const x = left + span * (buddies.length === 1 ? 0.5 : i / (buddies.length - 1));
+    const ours = buddies.filter((b) => !isPal(b.id));
+    ours.forEach((b, i) => {
+      const x = left + span * (ours.length === 1 ? 0.5 : i / (ours.length - 1));
       onPlaceBuddy(b.id, { x, y: (size.floorY - seat.bottom * size.unit) / size.height, on: FIXTURE_KEY + TREE_SEAT });
     });
   };
@@ -1154,7 +1160,9 @@ export function BuddyRoom(props: Props) {
   /** The piece under a finger, unless it is already being carried by another. */
   const pieceUnder = (pageX: number, pageY: number): Piece | null => {
     const at = toHome(pageX, pageY);
-    const piece = pieceAt(latestPieces.current, at.x, at.y);
+    // Friends' people can't be moved from here, so they never get in the way of something that can.
+    const ours = latestPieces.current.filter((p) => !p.buddyId || !isPal(p.buddyId));
+    const piece = pieceAt(ours, at.x, at.y) ?? pieceAt(latestPieces.current, at.x, at.y);
     if (!piece) return null;
     const keys = ridersOf(latestPieces.current, piece.key);
     const taken = [...tracks.current.values()].some((t) => [...keys].some((k) => t.keys.has(k)));
@@ -1211,6 +1219,8 @@ export function BuddyRoom(props: Props) {
       }
       t.pageX = touch.pageX;
       t.pageY = touch.pageY;
+      // Another player's person goes where their own phone puts them.
+      if (t.piece.buddyId && isPal(t.piece.buddyId)) continue;
       if (!t.moved) {
         const at = toHome(touch.pageX, touch.pageY);
         if (Math.abs(at.x - t.startX) < TAP_SLOP && Math.abs(at.y - t.startY) < TAP_SLOP) continue;
@@ -2307,6 +2317,7 @@ const PieceItem = memo(function PieceItem({
         </Sunk>
         </InBed>
         </Ride>
+        {buddy?.tag ? <NameTag name={buddy.tag} size={piece.width} /> : null}
         {piece.item?.ambient && !offset ? (
           <Drifting rise={piece.height * 0.5} style={styles.zzz}>
             <Text style={{ fontSize: Math.round(piece.height * 0.32) }}>{piece.item.ambient}</Text>
