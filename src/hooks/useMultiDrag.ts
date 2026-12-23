@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { GestureResponderEvent, NativeScrollEvent, NativeSyntheticEvent, ScrollViewInstance } from 'react-native';
 
+import { useScreenBox } from '@/hooks/useScreenBox';
 import { bump } from '@/utils/feedback';
 import { playSound } from '@/utils/soundEffects';
 
@@ -54,8 +55,7 @@ const EDGE_SPEED = 0.6;
 export function useMultiDrag(args: Args) {
   const latest = useRef(args);
   latest.current = args;
-  const frameRef = useRef<{ measure: (cb: (x: number, y: number, w: number, h: number, px: number, py: number) => void) => void } | null>(null);
-  const frame = useRef({ x: 0, y: 0 });
+  const { ref: frameRef, box: frame, measure } = useScreenBox();
   const scrollX = useRef(0);
   const tracks = useRef(new Map<number, Track>());
   const edgeFrame = useRef<number | null>(null);
@@ -71,11 +71,6 @@ export function useMultiDrag(args: Args) {
     },
     [],
   );
-
-  const measure = () =>
-    frameRef.current?.measure((_x, _y, _w, _h, pageX, pageY) => {
-      frame.current = { x: pageX ?? 0, y: pageY ?? 0 };
-    });
 
   const spotOf = (t: Track) => ({
     x: t.from.x + (t.pageX - t.startX) + (scrollX.current - t.startScroll),
@@ -193,10 +188,12 @@ export function useMultiDrag(args: Args) {
   const touchesOf = (e: GestureResponderEvent) => (e.nativeEvent.changedTouches?.length ? e.nativeEvent.changedTouches : [e.nativeEvent]);
 
   const handlers = {
-    onStartShouldSetResponder: (e: GestureResponderEvent) => hit(e.nativeEvent.pageX, e.nativeEvent.pageY) !== null,
+    onStartShouldSetResponder: (e: GestureResponderEvent) => {
+      measure();
+      return hit(e.nativeEvent.pageX, e.nativeEvent.pageY) !== null;
+    },
     onResponderTerminationRequest: () => false,
     onResponderGrant: (e: GestureResponderEvent) => {
-      measure();
       start(Number(e.nativeEvent.identifier), e.nativeEvent.pageX, e.nativeEvent.pageY);
       // Tell Android's scroller not to take this touch over.
       return true;
