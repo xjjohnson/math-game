@@ -1,6 +1,6 @@
-import { router } from 'expo-router';
-import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { router, useNavigation } from 'expo-router';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Text } from '@/components/AppText';
@@ -9,7 +9,8 @@ import { GridPaper, panelFace, pillFace } from '@/components/Chrome';
 import { TabBar, type TabId } from '@/components/TabBar';
 import { CommunityRoom } from '@/components/community/CommunityRoom';
 import { JoinBubble } from '@/components/community/JoinBubble';
-import { DriveTown } from '@/components/community/DriveTown';
+import { DriveTown, isNight } from '@/components/community/DriveTown';
+import { TownStreet } from '@/components/community/TownStreet';
 import { VisitPanel } from '@/components/VisitPanel';
 import { colors, radius, spacing, TAP_TARGET } from '@/constants/theme';
 import { usePlace } from '@/hooks/usePlace';
@@ -17,6 +18,7 @@ import { useTownState } from '@/services/townSession';
 import { useActiveProfile } from '@/store/profiles';
 import type { TownPlace } from '@/utils/multiplayer/protocol';
 import type { BuildingId } from '@/utils/town';
+import type { TownLot } from '@/utils/townLayout';
 
 interface Props {
   place: TownPlace;
@@ -34,18 +36,28 @@ export function CommunityView({ place, actions, needsPermission = false, tab }: 
   const profile = useActiveProfile();
   const { status, people } = useTownState();
   const [open, setOpen] = useState<'friends' | 'bring' | null>(null);
+  // In town: at the wheel (`wide` looks at the whole map), or out of the car on the street it is parked on.
+  const [inTown, setInTown] = useState<{ foot: TownLot } | { foot: null; wide: boolean }>({ foot: null, wide: false });
+  // Walking on a phone on its side: the street gets the title's and the tabs' room too.
+  const full = useWindowDimensions().height < 480 && !!inTown.foot;
+  const navigation = useNavigation();
+  useEffect(() => {
+    if (place === 'street') navigation.setOptions({ headerShown: !full });
+  }, [navigation, place, full]);
   usePlace(place);
 
   return (
-    <SafeAreaView style={styles.safe} edges={tab ? ['left', 'right'] : ['bottom', 'left', 'right']}>
+    <SafeAreaView style={styles.safe} edges={full ? ['top', 'bottom', 'left', 'right'] : tab ? ['left', 'right'] : ['bottom', 'left', 'right']}>
       <View style={styles.fill}>
-        {place === 'street' ? (
-          <DriveTown onDoor={goInside} />
+        {place === 'street' && inTown.foot ? (
+          <TownStreet parkedAt={inTown.foot} night={isNight()} onDoor={goInside} onLeave={(to) => setInTown({ foot: null, wide: to === 'map' })} />
+        ) : place === 'street' ? (
+          <DriveTown onDoor={goInside} onGetOut={(foot) => setInTown({ foot })} wide={!inTown.foot && inTown.wide} />
         ) : (
           <CommunityRoom place={place} onDoor={goInside} onExit={() => router.back()} />
         )}
         <View style={styles.top} pointerEvents="box-none">
-          <Text style={styles.pill}>🪙 {profile?.coins ?? 0}</Text>
+          <Text style={styles.pill} numberOfLines={1}>🪙 {profile?.coins ?? 0}</Text>
           <View style={styles.pills}>
             <Pressable
               onPress={() => setOpen((o) => (o === 'bring' ? null : 'bring'))}
@@ -85,7 +97,7 @@ export function CommunityView({ place, actions, needsPermission = false, tab }: 
           <View style={styles.bottom} pointerEvents="box-none">{actions}</View>
         </View>
       </View>
-      {tab ? <TabBar active={tab} /> : null}
+      {tab && !full ? <TabBar active={tab} /> : null}
     </SafeAreaView>
   );
 }
@@ -93,10 +105,10 @@ export function CommunityView({ place, actions, needsPermission = false, tab }: 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#9BD4F5' },
   fill: { flex: 1 },
-  top: { position: 'absolute', top: spacing.sm, left: spacing.sm, right: spacing.sm, flexDirection: 'row', justifyContent: 'space-between' },
-  pill: { fontSize: 20, fontWeight: '900', color: colors.text, ...pillFace, paddingHorizontal: 14, paddingVertical: 6, borderRadius: radius.lg, overflow: 'hidden' },
-  pills: { flexDirection: 'row', gap: spacing.sm },
-  visit: { minHeight: TAP_TARGET * 0.8 },
+  top: { position: 'absolute', top: spacing.sm, left: spacing.sm, right: spacing.sm, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.xs },
+  pill: { fontSize: 20, fontWeight: '900', color: colors.text, ...pillFace, paddingHorizontal: 12, paddingVertical: 6, borderRadius: radius.lg, overflow: 'hidden' },
+  pills: { flexDirection: 'row', gap: spacing.xs, flexShrink: 0 },
+  visit: { minHeight: TAP_TARGET * 0.8, justifyContent: 'center' },
   visitText: { fontSize: 18, fontWeight: '800', color: colors.primary, textAlign: 'center' },
   panelSpot: { position: 'absolute', top: 64, left: spacing.md, right: spacing.md, alignItems: 'center' },
   panel: { width: '100%', maxWidth: 560, padding: spacing.md, gap: spacing.sm, ...panelFace, boxShadow: '0px 4px 0px rgba(78, 51, 36, 0.18)', borderRadius: radius.lg, overflow: 'hidden' },

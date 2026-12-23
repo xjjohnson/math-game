@@ -8,17 +8,17 @@ import { Text } from '@/components/AppText';
 import { Axolotl } from '@/components/Axolotl';
 import { BigButton } from '@/components/BigButton';
 import { pillFace } from '@/components/Chrome';
-import { Figure, figureTall } from '@/components/Figure';
-import { GroundShadow } from '@/components/GroundShadow';
-import { Glide, Lively } from '@/components/Motion';
+import { figureTall } from '@/components/Figure';
+import { Lively } from '@/components/Motion';
 import { ParcelBox } from '@/components/Parcel';
 import { Hills, House, SideCar, SignPost } from '@/components/streetDrawings';
+import { StreetPerson } from '@/components/StreetPerson';
 import { TabBar } from '@/components/TabBar';
 import { Drawing } from '@/components/TownThing';
 import { SCENERY } from '@/components/townDrawings';
 import { UpdateBanner } from '@/components/UpdateBanner';
 import { INK, SOFT } from '@/constants/artStyle';
-import { CAR_PAINTS } from '@/constants/cars';
+import { findCar } from '@/constants/cars';
 import { itemsIn } from '@/constants/shop';
 import { voiceOf, voiceSound } from '@/constants/sounds';
 import { colors, radius, spacing } from '@/constants/theme';
@@ -220,7 +220,7 @@ export function StreetHome() {
                   <Text style={[styles.signText, { left: 0, top: sign * 0.17, width: sign * 0.84, fontSize: sign * 0.2, lineHeight: sign * 0.24 }]}>Town</Text>
                 </View>
                 <Animated.View style={[styles.spot, { left: sign * 0.62, bottom: 0 }, driveLook]}>
-                  <SideCar width={car.width} height={car.height} paint={CAR_PAINTS[garageOf(profile).paint] ?? CAR_PAINTS[0]} />
+                  <SideCar width={car.width} height={car.height} shape={findCar(garageOf(profile).car).shape} paint={garageOf(profile).paint} stripe={garageOf(profile).stripe} />
                 </Animated.View>
               </Pressable>
 
@@ -229,10 +229,10 @@ export function StreetHome() {
                   const held = touch.dragAt[id];
                   const at = held ?? spot;
                   return (
-                    <Neighbor
+                    <StreetPerson
                       key={id}
                       id={id}
-                      name={name}
+                      name={id === ME ? `${name}, you` : name}
                       figure={figure}
                       size={s}
                       x={at.x}
@@ -295,48 +295,6 @@ export function StreetHome() {
   );
 }
 
-interface NeighborProps {
-  id: string;
-  name: string;
-  figure: FigureLook;
-  size: number;
-  /** Where the feet are. */
-  x: number;
-  y: number;
-  held: boolean;
-  hops?: number;
-  gift?: string | null;
-  says?: string;
-}
-
-/** Someone outside the house. Drawn again only when they change themselves, so carrying one stays smooth. */
-const Neighbor = memo(function Neighbor({ id, name, figure, size, x, y, held, hops, gift, says }: NeighborProps) {
-  const body = useMemo(() => <Figure figure={figure} size={size} wave={hops} happy={held} gift={gift} />, [figure, size, hops, held, gift]);
-  return (
-    <Glide
-      left={x - size / 2}
-      top={y - size}
-      instant={held}
-      slow={2.2}
-      dangle
-      land
-      grow={held ? 1.08 : 1}
-      accessibilityLabel={id === ME ? `${name}, you. Drag to move` : `${name}. Drag to move`}
-      style={[{ width: size, height: size }, held && styles.raised]}
-    >
-      <GroundShadow width={size * 0.42} hidden={held} style={{ left: size * 0.29, bottom: -size * 0.035 }} />
-      <Lively height={size} seed={id} breathe={!held} bounce={hops} bounceKind="hop">
-        {body}
-      </Lively>
-      {says ? (
-        <View pointerEvents="none" style={[styles.bubbleSpot, { left: size / 2 - 110, bottom: size + 4 }]}>
-          <Text style={styles.bubble}>{says}</Text>
-        </View>
-      ) : null}
-    </Glide>
-  );
-});
-
 /** Sky, hills, house and road: everything that stays put. */
 const Backdrop = memo(function Backdrop({ plan, height, sky, open }: { plan: StreetPlan; height: number; sky: number; open: boolean }) {
   const { house, door, grownUp } = plan;
@@ -374,27 +332,12 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#BFE6FF' },
   fill: { flex: 1, overflow: 'hidden' },
   spot: { position: 'absolute' },
-  raised: { zIndex: 50 },
   pressedDoor: { backgroundColor: 'rgba(255,255,255,0.3)' },
   lawn: { position: 'absolute', left: 0, right: 0, backgroundColor: '#8FCF7C' },
   path: { position: 'absolute', backgroundColor: SOFT.sand, borderLeftWidth: 3, borderRightWidth: 3, borderColor: '#D8C08F' },
   kerb: { position: 'absolute', left: 0, right: 0, height: 12, backgroundColor: SOFT.stone, borderTopWidth: 3, borderColor: INK },
   road: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: '#8B8F98' },
   signText: { position: 'absolute', textAlign: 'center', fontWeight: '900', color: INK },
-  bubbleSpot: { position: 'absolute', width: 220, alignItems: 'center' },
-  bubble: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 2,
-    borderColor: INK,
-    borderRadius: 16,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    fontSize: 16,
-    fontWeight: '800',
-    color: colors.text,
-    textAlign: 'center',
-    overflow: 'hidden',
-  },
   top: { position: 'absolute', left: spacing.sm, right: spacing.sm, alignItems: 'center', gap: spacing.sm },
   pills: { flexDirection: 'row', justifyContent: 'space-between', alignSelf: 'stretch' },
   pill: { ...pillFace, fontSize: 18, fontWeight: '900', color: colors.text, paddingHorizontal: 12, paddingVertical: 4, borderRadius: radius.lg, overflow: 'hidden' },

@@ -30,6 +30,8 @@ interface Args {
   roomW: number;
   viewW: number;
   scroller: React.RefObject<ScrollViewInstance | null>;
+  /** Where someone on the way to their spot is right now, so they can be caught mid-walk. */
+  nowAt?: (id: string) => { x: number; y: number } | null;
   /** A buddy was picked up; return where it really starts from (e.g. climbing out of a bag). */
   onPick?: (id: string) => { x: number; y: number } | void;
   /** A buddy was let go: tapped (not moved) or dropped at `spot`. */
@@ -118,21 +120,34 @@ export function useMultiDrag(args: Args) {
     const x = pageX - frame.current.x + scrollX.current;
     const y = pageY - frame.current.y;
     const held = new Set([...tracks.current.values()].map((t) => t.id));
-    // Later items are drawn in front.
-    const items = latest.current.items;
+    // Later items are drawn in front. People walking in a bunch overlap, so there the nearest one wins.
+    const { items, nowAt } = latest.current;
+    let best: DragItem | null = null;
+    let gap = Infinity;
     for (let i = items.length - 1; i >= 0; i--) {
       const it = items[i];
       if (held.has(it.id)) continue;
-      if (x >= it.left && x <= it.left + it.width && y >= it.top && y <= it.top + it.height) return it;
+      const now = nowAt?.(it.id);
+      const left = it.left + (now ? now.x - it.spot.x : 0);
+      const top = it.top + (now ? now.y - it.spot.y : 0);
+      // Someone on the move is harder to hit, so they get a little more room.
+      const more = now ? 20 : 0;
+      if (x < left - more || x > left + it.width + more || y < top || y > top + it.height) continue;
+      if (!nowAt) return it;
+      const off = Math.abs(x - left - it.width / 2);
+      if (off < gap) {
+        gap = off;
+        best = it;
+      }
     }
-    return null;
+    return best;
   };
 
   const start = (id: number, pageX: number, pageY: number) => {
     if (tracks.current.has(id)) return;
     const it = hit(pageX, pageY);
     if (!it) return;
-    const from = latest.current.onPick?.(it.id) ?? it.spot;
+    const from = latest.current.onPick?.(it.id) ?? latest.current.nowAt?.(it.id) ?? it.spot;
     tracks.current.set(id, { id: it.id, from, startX: pageX, startY: pageY, startScroll: scrollX.current, pageX, pageY, moved: false });
     show(true);
   };
@@ -211,5 +226,11 @@ export function useMultiDrag(args: Args) {
     scrollX.current = e.nativeEvent.contentOffset.x;
   };
 
-  return { frameRef, measure, handlers, dragAt, holding, onScroll };
+  /** Straight to `x`, for a room that has just changed (its scroller may not say so itself). */
+  const jumpTo = (x: number) => {
+    scrollX.current = x;
+    latest.current.scroller.current?.scrollTo({ x, animated: false });
+  };
+
+  return { frameRef, measure, handlers, dragAt, holding, onScroll, jumpTo };
 }

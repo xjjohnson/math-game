@@ -1,7 +1,8 @@
-import { memo } from 'react';
+import { memo, type ReactNode } from 'react';
 import Svg, { Circle, Ellipse, G, Path, Rect } from 'react-native-svg';
 
 import { BRIGHT, INK, shade, SOFT, tint } from '@/constants/artStyle';
+import { CAR_PAINTS, type CarShape } from '@/constants/cars';
 import { DOOR_BOX, HOUSE_BOX } from '@/utils/streetHome';
 
 /** The street outside your house (screens/StreetHome.tsx), in the game's outlined style. */
@@ -75,22 +76,116 @@ export const House = memo(function House({ width, height, open }: { width: numbe
   );
 });
 
-/** A little car seen from the side, in the paint of the player's own. */
-export const SideCar = memo(function SideCar({ width, height, paint }: { width: number; height: number; paint: string }) {
+const RAINBOW = [BRIGHT.red, BRIGHT.orange, BRIGHT.yellow, BRIGHT.green, BRIGHT.blue, BRIGHT.purple];
+
+/** A car seen from the side, facing right: the same cars, paint and stripe as from above (community/CarDrawing.tsx). */
+export const SideCar = memo(function SideCar({ width, height, shape, paint, stripe = false }: { width: number; height: number; shape: CarShape; paint: number; stripe?: boolean }) {
   const o = line((3 * 110) / height);
+  const body = CAR_PAINTS[paint] ?? CAR_PAINTS[0];
+  const dark = shade(body);
+  const wheels = shape === 'tractor' ? [[54, 74, 34], [156, 90, 18]] : shape === 'racer' ? [[44, 90, 18], [154, 90, 18]] : [[50, 89, 18], [152, 89, 18]];
+  const box = (x: number, y: number, w: number, h: number, r: number, fill: string) => <Rect x={x} y={y} width={w} height={h} rx={r} fill={fill} {...o} />;
+  const line2 = (y: number, from: number, to: number) => (stripe ? RAINBOW.map((c, i) => <Rect key={c} x={from} y={y + i * 2} width={to - from} height={2} fill={c} />) : <Path d={`M${from},${y + 6} H${to}`} stroke={dark} strokeWidth={4} strokeLinecap="round" />);
+  /** The long, tall ones: vans, the bus and the fire truck. */
+  const tall = (top: number, cab: number) => (
+    <G>
+      <Path d={`M8,90 V${top + 8} Q8,${top} 16,${top} H${cab} Q${cab + 14},${top} ${cab + 20},${top + 18} L${cab + 26},52 Q194,54 194,66 V84 Q194,90 188,90 Z`} fill={body} {...o} />
+      <Path d={`M${cab - 14},${top + 10} H${cab} Q${cab + 7},${top + 10} ${cab + 11},${top + 20} L${cab + 16},48 H${cab - 14} Z`} fill={GLASS} {...o} />
+    </G>
+  );
+  const drawn: Record<CarShape, () => ReactNode> = {
+    round: () => (
+      <G>
+        <Path d="M56,46 Q66,8 92,8 L124,8 Q146,8 160,46 Z" fill={body} {...o} />
+        <Path d="M68,46 Q75,18 92,18 L103,18 L103,46 Z M112,46 L112,18 L124,18 Q138,18 147,46 Z" fill={GLASS} {...o} />
+        <Path d="M10,88 Q4,54 30,48 L166,46 Q196,48 194,78 Q194,90 184,90 L20,92 Q11,92 10,88 Z" fill={body} {...o} />
+        {line2(68, 18, 188)}
+        <Path d="M108,48 L108,84 M116,58 L128,58" fill="none" {...o} />
+      </G>
+    ),
+    pickup: () => (
+      <G>
+        <Path d="M92,50 V18 Q92,10 100,10 H128 Q140,10 146,22 L158,50 Z" fill={body} {...o} />
+        <Path d="M102,48 V26 Q102,20 108,20 H124 Q132,20 136,28 L145,48 Z" fill={GLASS} {...o} />
+        <Path d="M8,46 H92 V50 H168 Q194,52 194,74 V84 Q194,90 188,90 H12 Q8,90 8,86 Z" fill={body} {...o} />
+        <Path d="M8,46 H92" fill="none" {...o} />
+        {line2(64, 16, 188)}
+        <Path d="M96,52 V84 M104,60 H116" fill="none" {...o} />
+      </G>
+    ),
+    icecream: () => (
+      <G>
+        {tall(26, 138)}
+        {box(26, 38, 74, 26, 4, SOFT.white)}
+        {[0, 1, 2, 3].map((i) => (
+          <Path key={i} d={`M${24 + i * 20},36 h20 v8 q-10,8 -20,0 Z`} fill={i % 2 ? SOFT.white : BRIGHT.pink} {...o} />
+        ))}
+        {/* A big cone on the roof */}
+        <Path d="M50,12 L62,30 L74,12 Z" fill={SOFT.wood} {...o} />
+        <Circle cx={62} cy={9} r={8} fill={SOFT.blush} {...o} />
+        {line2(70, 16, 186)}
+      </G>
+    ),
+    bus: () => (
+      <G>
+        {tall(14, 156)}
+        {[16, 46, 76, 106].map((x) => (
+          <Rect key={x} x={x} y={24} width={23} height={24} rx={4} fill={GLASS} {...o} />
+        ))}
+        {line2(60, 14, 188)}
+      </G>
+    ),
+    van: () => (
+      <G>
+        {tall(20, 140)}
+        <Path d="M42,58 q0,-22 26,-22 q26,0 26,22 q0,5 -5,5 h-42 q-5,0 -5,-5 Z" fill="#F2B45F" {...o} />
+        <Path d="M56,42 l6,10 M68,40 l6,10 M80,42 l5,9" fill="none" {...o} />
+        {line2(70, 16, 186)}
+      </G>
+    ),
+    fire: () => (
+      <G>
+        {tall(24, 146)}
+        {/* The ladder and the light on top */}
+        <Path d="M12,18 H112 M12,8 H112 M22,8 V18 M40,8 V18 M58,8 V18 M76,8 V18 M94,8 V18" fill="none" stroke={INK} strokeWidth={7} strokeLinecap="round" />
+        <Path d="M12,18 H112 M12,8 H112 M22,8 V18 M40,8 V18 M58,8 V18 M76,8 V18 M94,8 V18" fill="none" stroke={SOFT.stone} strokeWidth={3} strokeLinecap="round" />
+        {box(136, 14, 18, 11, 4, BRIGHT.blue)}
+        {[20, 58, 96].map((x) => (
+          <Rect key={x} x={x} y={34} width={30} height={24} rx={4} fill={SOFT.stone} {...o} />
+        ))}
+        {line2(66, 14, 188)}
+      </G>
+    ),
+    tractor: () => (
+      <G>
+        {/* A cab over the big back wheel, a bonnet and a chimney in front */}
+        {box(138, 14, 9, 36, 3, '#6B6F78')}
+        {box(26, 6, 72, 10, 4, dark)}
+        <Path d="M34,16 H90 V62 H34 Z" fill={GLASS} {...o} />
+        <Path d="M88,44 H172 Q184,44 184,56 V80 Q184,86 178,86 H60 V62 H88 Z" fill={body} {...o} />
+        {line2(58, 98, 176)}
+      </G>
+    ),
+    racer: () => (
+      <G>
+        <Path d="M10,40 H40 M18,40 V64" fill="none" stroke={INK} strokeWidth={13} strokeLinecap="round" />
+        <Path d="M10,40 H40 M18,40 V64" fill="none" stroke={dark} strokeWidth={7} strokeLinecap="round" />
+        <Path d="M72,56 Q80,36 100,36 Q118,36 126,58 Z" fill={GLASS} {...o} />
+        <Path d="M12,88 Q8,62 30,60 L112,54 Q176,58 196,82 Q198,90 188,90 H18 Q12,90 12,88 Z" fill={body} {...o} />
+        {line2(70, 24, 172)}
+        <Circle cx={98} cy={73} r={11} fill={SOFT.white} {...o} />
+      </G>
+    ),
+  };
   return (
     <Svg width={width} height={height} viewBox="0 0 200 110">
-      <Path d="M56,46 Q66,8 92,8 L124,8 Q146,8 160,46 Z" fill={paint} {...o} />
-      <Path d="M68,46 Q75,18 92,18 L103,18 L103,46 Z M112,46 L112,18 L124,18 Q138,18 147,46 Z" fill={GLASS} {...o} />
-      <Path d="M10,88 Q4,54 30,48 L166,46 Q196,48 194,78 Q194,90 184,90 L20,92 Q11,92 10,88 Z" fill={paint} {...o} />
-      <Path d="M16,76 L190,74" stroke={shade(paint)} strokeWidth={4} strokeLinecap="round" />
-      <Path d="M108,48 L108,84 M116,58 L128,58" fill="none" {...o} />
-      <Ellipse cx={186} cy={62} rx={6} ry={8} fill={BRIGHT.yellow} {...o} />
-      <Rect x={9} y={56} width={9} height={12} rx={3} fill={BRIGHT.red} {...o} />
-      {[50, 152].map((x) => (
+      {drawn[shape]()}
+      {shape === 'racer' ? null : <Ellipse cx={shape === 'tractor' ? 180 : 187} cy={64} rx={5} ry={7} fill={BRIGHT.yellow} {...o} />}
+      {shape === 'tractor' || shape === 'racer' ? null : <Rect x={6} y={58} width={8} height={12} rx={3} fill={BRIGHT.red} {...o} />}
+      {wheels.map(([x, y, r]) => (
         <G key={x}>
-          <Circle cx={x} cy={88} r={19} fill="#55504C" {...o} />
-          <Circle cx={x} cy={88} r={9} fill={SOFT.stone} {...o} />
+          <Circle cx={x} cy={y} r={r} fill="#55504C" {...o} />
+          <Circle cx={x} cy={y} r={r * 0.48} fill={shape === 'tractor' ? BRIGHT.yellow : SOFT.stone} {...o} />
         </G>
       ))}
     </Svg>
@@ -98,12 +193,12 @@ export const SideCar = memo(function SideCar({ width, height, paint }: { width: 
 });
 
 /** The arrow sign that points down the road to town (its word is put on top as text). */
-export const SignPost = memo(function SignPost({ size }: { size: number }) {
+export const SignPost = memo(function SignPost({ size, left = false }: { size: number; /** Points left instead. */ left?: boolean }) {
   const o = line((3 * 100) / size);
   return (
     <Svg width={size} height={size} viewBox="0 0 100 100">
-      <Rect x={42} y={30} width={11} height={68} rx={3} fill={shade(SOFT.wood)} {...o} />
-      <Path d="M4,8 L74,8 L97,28 L74,48 L4,48 Z" fill={SOFT.wood} {...o} />
+      <Rect x={left ? 47 : 42} y={30} width={11} height={68} rx={3} fill={shade(SOFT.wood)} {...o} />
+      <Path d={left ? 'M96,8 L26,8 L3,28 L26,48 L96,48 Z' : 'M4,8 L74,8 L97,28 L74,48 L4,48 Z'} fill={SOFT.wood} {...o} />
     </Svg>
   );
 });

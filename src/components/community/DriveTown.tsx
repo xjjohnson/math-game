@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View, type GestureResponderEvent, type HostInstance, type LayoutChangeEvent } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View, type GestureResponderEvent, type HostInstance, type LayoutChangeEvent } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Line, Polyline } from 'react-native-svg';
 
@@ -67,15 +67,23 @@ function clampCam(c: Camera, w: number, h: number): Camera {
 }
 
 /** Is it night on the phone's clock? */
-const isNight = (d = new Date()) => d.getHours() >= 20 || d.getHours() < 6;
+export const isNight = (d = new Date()) => d.getHours() >= 20 || d.getHours() < 6;
+
+interface Props {
+  onDoor: (id: BuildingId) => void;
+  /** Out of the car, parked at `lot`. */
+  onGetOut: (lot: TownLot) => void;
+  /** Starts zoomed out, to look at the whole town. */
+  wide?: boolean;
+}
 
 /**
  * The town you drive round. Cars stay on the roads: tap a place to drive there, or (with
  * the wheel) hold Go and turn the wheel the way you want to go at the next crossing.
- * Park at a building's spot and tap Go in. Friends on the same visit drive in the same town.
- * Walk mode is the old look-around map: drag, pinch, tap a building to go in.
+ * Park at a building's spot and tap Get out to walk along its street (TownStreet.tsx), or pick
+ * Go in under Where to?. Friends on the same visit drive in the same town.
  */
-export function DriveTown({ onDoor }: { onDoor: (id: BuildingId) => void }) {
+export function DriveTown({ onDoor, onGetOut, wide = false }: Props) {
   const { animate } = useMotion();
   const profile = useActiveProfile();
   const setGarage = useProfiles((s) => s.setGarage);
@@ -88,7 +96,6 @@ export function DriveTown({ onDoor }: { onDoor: (id: BuildingId) => void }) {
   const night = useMemo(() => isNight(), []);
 
   const [view, setView] = useState({ width: 0, height: 0 });
-  const [mode, setMode] = useState<'drive' | 'walk'>('drive');
   const [menu, setMenu] = useState<'car' | 'where' | null>(null);
   const [parked, setParked] = useState<TownLot | null>(null);
   const [route, setRoute] = useState<{ pts: string; lot: TownLot | null } | null>(null);
@@ -111,8 +118,6 @@ export function DriveTown({ onDoor }: { onDoor: (id: BuildingId) => void }) {
   const entering = useRef(false);
   const viewRef = useRef(view);
   viewRef.current = view;
-  const modeRef = useRef(mode);
-  modeRef.current = mode;
   const style = useRef({ k: kind.id, p: garage?.paint ?? 0, st: !!garage?.stripe });
   style.current = { k: kind.id, p: garage?.paint ?? 0, st: !!garage?.stripe };
   const topRef = useRef(top);
@@ -133,7 +138,7 @@ export function DriveTown({ onDoor }: { onDoor: (id: BuildingId) => void }) {
     measure(e);
     if (!placed.current && width > 0) {
       placed.current = true;
-      const s = Math.max(MIN_ZOOM, Math.min(1.1, width / 480));
+      const s = wide ? MIN_ZOOM : Math.max(MIN_ZOOM, Math.min(1.1, width / 480));
       const { pt, heading } = placeOf(pos.current);
       cx.value = pt.x;
       cy.value = pt.y;
@@ -191,7 +196,7 @@ export function DriveTown({ onDoor }: { onDoor: (id: BuildingId) => void }) {
             plan.current = { ...p, goal: { from: near.from, to: near.to, d: near.d }, via: planRoute(pos.current, near).via, i: 0 };
           }
         }
-      } else if (gas.current && modeRef.current === 'drive') want = topRef.current;
+      } else if (gas.current) want = topRef.current;
       const v = speed.current;
       speed.current = want > v ? Math.min(want, v + ACCEL * dt) : Math.max(want, v - BRAKE * dt);
       if (p && plan.current) speed.current = Math.min(speed.current, want);
@@ -221,7 +226,7 @@ export function DriveTown({ onDoor }: { onDoor: (id: BuildingId) => void }) {
 
       // The camera follows the car, looking a little ahead, unless the player is looking around.
       const vw = viewRef.current;
-      if (modeRef.current === 'drive' && now > lookUntil.current && vw.width > 0) {
+      if (now > lookUntil.current && vw.width > 0) {
         const s = scale.value;
         const ahead = 50 * (speed.current / 170);
         const rad = (heading * Math.PI) / 180;
@@ -386,7 +391,7 @@ export function DriveTown({ onDoor }: { onDoor: (id: BuildingId) => void }) {
     const w = { x: (p.x - tx.value) / scale.value, y: (p.y - ty.value) / scale.value };
     // A friend's car: honk at it; tap it again to follow it.
     const friend = Object.entries(town.cars).find(([, c]) => Math.hypot(c.x - w.x, c.y - w.y) < 44);
-    if (friend && mode === 'drive') {
+    if (friend) {
       const [id, c] = friend;
       const again = lastTap.current?.id === id && Date.now() - lastTap.current.at < 700;
       lastTap.current = { id, at: Date.now() };
@@ -399,10 +404,6 @@ export function DriveTown({ onDoor }: { onDoor: (id: BuildingId) => void }) {
       return;
     }
     const lot = lotAt(w);
-    if (mode === 'walk') {
-      if (lot && isDoor(lot.kind)) enter(lot);
-      return;
-    }
     if (lot && lot.kind !== 'soon') return driveTo(lot.stop, lot);
     const near = nearestRoad(w);
     if (near.gap < 140) driveTo(near, null);
@@ -538,11 +539,7 @@ export function DriveTown({ onDoor }: { onDoor: (id: BuildingId) => void }) {
     <View ref={frame} style={styles.frame} onLayout={onLayout}>
       <View
         style={StyleSheet.absoluteFill}
-        accessibilityLabel={
-          mode === 'drive'
-            ? 'Town. Tap a building or a road to drive there. Drag to look around.'
-            : 'Town map. Drag to look around, pinch to zoom, tap a building to go in.'
-        }
+        accessibilityLabel="Town. Tap a building or a road to drive there. Drag to look around."
         onStartShouldSetResponder={() => true}
         onMoveShouldSetResponder={() => true}
         onResponderTerminationRequest={() => false}
@@ -559,7 +556,7 @@ export function DriveTown({ onDoor }: { onDoor: (id: BuildingId) => void }) {
               <Polyline points={route.pts} fill="none" stroke="#FFFDF8" strokeWidth={8} strokeDasharray="2 16" strokeLinecap="round" />
             </Svg>
           ) : null}
-          {ahead && mode === 'drive' && controls === 'wheel' ? <TurnArrow x={ahead.x} y={ahead.y} turn={ahead.turn} /> : null}
+          {ahead && controls === 'wheel' ? <TurnArrow x={ahead.x} y={ahead.y} turn={ahead.turn} /> : null}
           {Object.entries(town.cars).map(([id, c]) => (
             <FriendCar key={id} car={c} name={town.people.find((p) => p.id === id)?.name ?? ''} />
           ))}
@@ -582,14 +579,12 @@ export function DriveTown({ onDoor }: { onDoor: (id: BuildingId) => void }) {
         </View>
       ) : null}
 
-      {/* Parked at a door: go in. At the car wash, pump or bakery: a little treat. */}
-      {parked && mode === 'drive' && !menu ? (
+      {/* Parked: get out and walk. At the car wash, pump or bakery: a little treat. */}
+      {parked && !menu ? (
         <View style={[styles.goSpot, { bottom: controls === 'wheel' ? bottomGap + 136 : 76 }]} pointerEvents="box-none">
-          {isDoor(parked.kind) ? (
-            <Pressable onPress={() => enter(parked)} accessibilityRole="button" accessibilityLabel={`Go into ${parked.name}`} style={({ pressed }) => [styles.goIn, pressed && styles.pressed]}>
-              <Text style={styles.goInText}>Go in · {parked.name}</Text>
-            </Pressable>
-          ) : null}
+          <Pressable onPress={() => onGetOut(parked)} accessibilityRole="button" accessibilityLabel={`Get out at ${parked.kind === 'soon' ? 'the empty lot' : parked.name}`} style={({ pressed }) => [styles.goIn, pressed && styles.pressed]}>
+            <Text style={styles.goInText}>🚶 Get out{parked.kind === 'soon' ? '' : ` · ${parked.name}`}</Text>
+          </Pressable>
           {parked.kind === 'wash' ? <ActionPill label="🫧 Wash my car" onPress={() => wash('wash')} /> : null}
           {parked.kind === 'pump' ? <ActionPill label="⛽ Fill up" onPress={() => wash('pump')} /> : null}
           {parked.kind === 'bakery' ? <ActionPill label="🥐 Drive-through treat" onPress={() => wash('treat')} /> : null}
@@ -599,14 +594,14 @@ export function DriveTown({ onDoor }: { onDoor: (id: BuildingId) => void }) {
         </View>
       ) : null}
 
-      {mode === 'drive' && !parked && !route && controls === 'tap' && !menu ? (
+      {!parked && !route && controls === 'tap' && !menu ? (
         <View style={styles.hintSpot} pointerEvents="none">
           <Text style={styles.note}>Tap a place to drive there</Text>
         </View>
       ) : null}
 
       {/* Wheel and Go pedal. */}
-      {mode === 'drive' && controls === 'wheel' && !menu ? (
+      {controls === 'wheel' && !menu ? (
         <View ref={pedalsRef} style={[styles.pedals, { bottom: bottomGap }]} pointerEvents="box-none" onLayout={() => pedalsRef.current?.measure((_x, _y, _w, _h, pageX) => (pedalsX.current = pageX ?? 0))} {...pedalsResponder}>
           <View onLayout={(e) => (zones.current.wheel = { x: e.nativeEvent.layout.x, w: e.nativeEvent.layout.width })} style={styles.wheelHit} accessibilityRole="adjustable" accessibilityLabel="Steering wheel. Slide left or right to turn at the next crossing.">
             <Animated.View style={[styles.wheel, wheel]}>
@@ -635,24 +630,16 @@ export function DriveTown({ onDoor }: { onDoor: (id: BuildingId) => void }) {
           </View>
         </View>
       ) : null}
-      {mode === 'drive' && controls === 'tap' && !menu ? (
+      {controls === 'tap' && !menu ? (
         <View style={[styles.hornSpot, { bottom: bottomGap }]} pointerEvents="box-none">
           <RoundButton label="📯" a11y="Honk the horn" onPress={honk} />
         </View>
       ) : null}
 
-      {/* Bottom row: the car menu, Where to?, and Walk / Drive. */}
+      {/* Bottom row: the car menu and Where to?. */}
       <View style={styles.bottomRow} pointerEvents="box-none">
         <ActionPill label="🚗 My car" onPress={() => setMenu((m) => (m === 'car' ? null : 'car'))} />
         <ActionPill label="📍 Where to?" onPress={() => setMenu((m) => (m === 'where' ? null : 'where'))} />
-        <ActionPill
-          label={mode === 'drive' ? '🚶 Walk' : '🚗 Drive'}
-          onPress={() => {
-            cancelPlan();
-            gas.current = false;
-            setMode((m) => (m === 'drive' ? 'walk' : 'drive'));
-          }}
-        />
       </View>
 
       {menu === 'car' ? (
@@ -665,23 +652,37 @@ export function DriveTown({ onDoor }: { onDoor: (id: BuildingId) => void }) {
         <View style={styles.whereSpot}>
           <View style={styles.where}>
             <Text style={styles.whereTitle}>Where to?</Text>
-            <View style={styles.whereGrid}>
+            <Text style={styles.whereHint}>Tap a name to drive there, or 🚪 to go straight in.</Text>
+            <ScrollView style={{ maxHeight: Math.max(160, view.height - 250) }} contentContainerStyle={styles.whereGrid}>
               {TOWN_LOTS.filter((l) => l.kind !== 'soon').map((l) => (
-                <Pressable
-                  key={l.id}
-                  onPress={() => {
-                    setMenu(null);
-                    if (mode === 'walk' && isDoor(l.kind)) return enter(l);
-                    setMode('drive');
-                    driveTo(l.stop, l);
-                  }}
-                  accessibilityRole="button"
-                  style={({ pressed }) => [styles.whereItem, { borderColor: l.color }, pressed && styles.pressed]}
-                >
-                  <Text style={styles.whereText}>{l.name}</Text>
-                </Pressable>
+                <View key={l.id} style={[styles.whereItem, { borderColor: l.color }]}>
+                  <Pressable
+                    onPress={() => {
+                      setMenu(null);
+                      driveTo(l.stop, l);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Drive to ${l.name}`}
+                    style={({ pressed }) => [styles.whereDrive, pressed && styles.pressed]}
+                  >
+                    <Text style={styles.whereText}>{l.name}</Text>
+                  </Pressable>
+                  {isDoor(l.kind) ? (
+                    <Pressable
+                      onPress={() => {
+                        setMenu(null);
+                        enter(l);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Go into ${l.name}`}
+                      style={({ pressed }) => [styles.whereIn, { backgroundColor: l.color }, pressed && styles.pressed]}
+                    >
+                      <Text style={styles.whereInText}>{view.width < 480 ? '🚪' : '🚪 Go in'}</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
               ))}
-            </View>
+            </ScrollView>
             <Pressable onPress={() => setMenu(null)} accessibilityRole="button" style={styles.close}>
               <Text style={styles.closeText}>Close</Text>
             </Pressable>
@@ -819,8 +820,12 @@ const styles = StyleSheet.create({
   whereSpot: { position: 'absolute', top: 70, left: 12, right: 12, alignItems: 'center' },
   where: { width: '100%', maxWidth: 520, backgroundColor: '#FFFDF8', borderRadius: 24, borderWidth: 3, borderColor: INK, padding: 16, gap: 10 },
   whereTitle: { fontSize: 22, fontWeight: '900', color: INK, textAlign: 'center' },
+  whereHint: { fontSize: 15, fontWeight: '700', color: INK, textAlign: 'center' },
   whereGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
-  whereItem: { borderWidth: 4, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10, minHeight: 52, justifyContent: 'center', backgroundColor: '#FFFFFF' },
+  whereItem: { borderWidth: 4, borderRadius: 18, minHeight: 52, flexDirection: 'row', alignItems: 'stretch', backgroundColor: '#FFFFFF', overflow: 'hidden' },
+  whereDrive: { paddingHorizontal: 14, minHeight: 48, justifyContent: 'center' },
+  whereIn: { paddingHorizontal: 10, justifyContent: 'center' },
+  whereInText: { fontSize: 15, fontWeight: '900', color: INK, backgroundColor: '#FFFDF8', borderRadius: 12, paddingHorizontal: 8, paddingVertical: 4, overflow: 'hidden' },
   whereText: { fontSize: 18, fontWeight: '800', color: INK },
   close: { alignSelf: 'center', padding: 10 },
   closeText: { fontSize: 18, fontWeight: '800', color: colors.primary },
