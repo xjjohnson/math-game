@@ -42,7 +42,7 @@ stops when Animations is off in Settings or the phone's reduce-motion setting is
 12. **Screens zoom.** Opening a screen zooms it in quickly from a little smaller while it fades in
     (`ScreenZoom`, set once for every screen with the Stack's `screenLayout` in `src/app/_layout.tsx`),
     instead of the plain slide. With Animations off, screens just switch.
-13. **Buildings answer taps.** The town is a map seen from above (`community/TownMap.tsx`): drag to move
+13. **Buildings answer taps.** The town is a map seen from above (`community/DriveTown.tsx`): drag to move
     around (it keeps gliding a little after you let go), pinch, the ＋ and － buttons or the mouse wheel to
     zoom. Tapping a building makes it bounce and names it; tapping it again zooms in toward its door and
     goes inside. The camera math (`utils/townMap.ts`) never shows past the edge of the map.
@@ -64,6 +64,7 @@ stops when Animations is off in Settings or the phone's reduce-motion setting is
 | --- | --- |
 | Buddy home, tree house and home visits | breathe, blink, nap, hop + wave on tap, dangle while carried, fall + land on drop, pop in, appliances, firelight |
 | Town map | drag and pinch, cars drive round the roads, fountain sprays, buildings bounce + zoom in |
+| Town streets (`community/TownStreet.tsx`) | tap to walk there with your buddies following, hop on tap, dangle while carried, doors swing open, a new street fades in |
 | Community buildings | breathe, blink, walk to new spots, hop + wave on wave, dangle while carried, fall + land on drop, things slide, park rides, farm animals, buddy at the mixer |
 | Home (Buddy Street) | your character and buddy breathe; tap your character to hop |
 | Rounds | buddy hops on right answers, shakes its head after misses, feedback pops in, confetti |
