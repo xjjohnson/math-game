@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text } from '@/components/AppText';
 import { colors } from '@/constants/theme';
+import { useTownState } from '@/services/townSession';
 import { playSound } from '@/utils/soundEffects';
 
 export type TabId = 'home' | 'buddy' | 'town' | 'shop' | 'me';
@@ -16,9 +17,13 @@ const TABS: { id: TabId; emoji: string; label: string; path: string }[] = [
   { id: 'me', emoji: '👤', label: 'Me', path: '/progress' },
 ];
 
-/** Bottom bar for the main places. Tabs replace the screen so Back never piles up. */
+/**
+ * Bottom bar for the main places. Tabs replace the screen so Back never piles up, except going
+ * home from town while friends are visiting: closing the town would end their visit.
+ */
 export function TabBar({ active }: { active: TabId }) {
   const insets = useSafeAreaInsets();
+  const withFriends = useTownState().people.length > 1;
   return (
     <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 6) }]}>
       <View style={styles.row} accessibilityRole="tablist">
@@ -32,7 +37,9 @@ export function TabBar({ active }: { active: TabId }) {
               accessibilityLabel={tab.label}
               onPress={() => {
                 playSound('pop');
-                if (!on) router.replace(tab.path as never);
+                if (on) return;
+                if (active === 'town' && tab.id === 'buddy' && withFriends) router.push('/buddy');
+                else router.replace(tab.path as never);
               }}
               style={[styles.tab, on && styles.on]}
             >

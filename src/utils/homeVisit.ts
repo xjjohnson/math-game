@@ -260,6 +260,11 @@ function buddiesOk(buddies: unknown): buddies is HomeBuddy[] {
   );
 }
 
+/** People in a home sent by another phone, or null if they don't look right. */
+export function parseHomePeople(v: unknown): HomeBuddy[] | null {
+  return buddiesOk(v) && v.every((b) => plain(b)) ? v : null;
+}
+
 /** Checks a part of a home sent by another phone, or returns null if it doesn't look right. */
 export function parseHomePart(v: unknown): HomePart | null {
   if (!isObj(v)) return null;

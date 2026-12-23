@@ -1,31 +1,35 @@
 import { router, Stack } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text } from '@/components/AppText';
 import { BigButton } from '@/components/BigButton';
 import { BuddyRoom } from '@/components/BuddyRoom';
+import { CompanyPills } from '@/components/CompanyPills';
 import { HouseMap, peekRooms, RoomPill } from '@/components/HouseMap';
 import { seasonOf } from '@/constants/room';
 import { colors, radius, spacing } from '@/constants/theme';
+import { useCompany } from '@/hooks/useCompany';
 import { townSession, useTownState } from '@/services/townSession';
 import { useActiveProfile } from '@/store/profiles';
 import { useSettings } from '@/store/settings';
 import type { Profile, Room } from '@/types';
 import { kitchenAct } from '@/utils/kitchen';
+import { atTheirFeet, isPal, roomBeside, spotsIn } from '@/utils/homeCompany';
 import { GUEST_ME, guestsOf } from '@/utils/homeVisit';
 import { BUDDY_KEY, moveInRoom } from '@/utils/room';
 
 /**
  * A friend's buddy home, sent over Nearby while visiting in the community.
  * You come along, with the buddies you picked in Bring, dressed as they are at
- * home. You can look around and move things (and yourselves) to play, but it's
- * their home: nothing you do here is saved, on your phone or theirs.
+ * home. Everyone else in the home shows too: the friend, if they are home, and
+ * other visitors. You can look around and move things (and yourselves) to play,
+ * but it's their home: nothing you do here is saved, on your phone or theirs.
  */
 export function HomeVisitScreen() {
   const me = useActiveProfile();
-  const { home, look } = useTownState();
+  const { home, look, houses } = useTownState();
   const insets = useSafeAreaInsets();
   const [room, setRoom] = useState<Room | null>(null);
   const [area, setArea] = useState(0);
@@ -43,7 +47,16 @@ export function HomeVisitScreen() {
     if (home?.status !== 'ready' || !home.snap) return;
     const snap = home.snap;
     setRoom((now) => {
-      if (!now) return snap.room;
+      if (!now) {
+        // Everyone who came along finds a free place by the door.
+        const taken = [...snap.buddies.map((b) => b.spot), ...spotsIn(houses, home.of)];
+        const arrivals = guests.map((g) => {
+          const spot = roomBeside(g.spot, taken);
+          taken.push(spot);
+          return [g.id, spot] as const;
+        });
+        return { ...snap.room, buddies: { ...snap.room.buddies, ...Object.fromEntries(arrivals) } };
+      }
       const mine = new Set(now.things.map((t) => t.key));
       return { ...now, things: [...now.things, ...snap.room.things.filter((t) => !mine.has(t.key))] };
     });
@@ -57,6 +70,21 @@ export function HomeVisitScreen() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [home?.status, home?.name]);
+
+  // Friends see where you and your buddies are, and you see them.
+  const ready = home?.status === 'ready' && !!room;
+  const mine = guests.map((b) => ({ ...b, spot: room?.buddies[b.id] ?? b.spot }));
+  const { pals: friends, live } = useCompany(ready ? home?.of : undefined, mine, me?.name ?? '', (home?.snap?.buddies ?? []).map((b) => ({ ...b, spot: room?.buddies[b.id] ?? b.spot })));
+
+  // When the friend moves one of their buddies, it moves here too (over wherever you had put it).
+  const theirs = useRef<Record<string, string>>({});
+  useEffect(() => {
+    if (!live) return;
+    const moved = live.filter((b) => theirs.current[b.id] !== JSON.stringify(b.spot));
+    if (!moved.length) return;
+    for (const b of moved) theirs.current[b.id] = JSON.stringify(b.spot);
+    setRoom((now) => (now ? { ...now, buddies: { ...now.buddies, ...Object.fromEntries(moved.map((b) => [b.id, b.spot])) } } : now));
+  }, [live]);
 
   // Leaving this screen closes the visit to the home.
   useEffect(() => () => townSession().closeHome(), []);
@@ -85,7 +113,7 @@ export function HomeVisitScreen() {
   const change = (move: (pretend: Profile) => Profile) =>
     setRoom((now) => (now ? move({ ...me, room: now, house: snap.house } as Profile).room : now));
   const here = Math.min(area, snap.house.length - 1);
-  const buddies = [...snap.buddies, ...guests].map((b) => ({ ...b, spot: room.buddies[b.id] ?? b.spot }));
+  const buddies = [...(live ?? snap.buddies).map((b) => ({ ...b, spot: room.buddies[b.id] ?? b.spot })), ...mine, ...friends];
 
   return (
     <View style={styles.full}>
@@ -99,8 +127,10 @@ export function HomeVisitScreen() {
         onAreaChange={setArea}
         season={seasonOf(new Date().getMonth())}
         tidying={false}
-        onPlaceThing={(key, place) => change((p) => moveInRoom(p, key, place))}
-        onPlaceBuddy={(id, place) => change((p) => moveInRoom(p, BUDDY_KEY + id, place))}
+        onPlaceThing={(key, place) => change((p) => moveInRoom(p, key, atTheirFeet(place, isPal)))}
+        onPlaceBuddy={(id, place) => {
+          if (!isPal(id)) change((p) => moveInRoom(p, BUDDY_KEY + id, place));
+        }}
         onKitchen={(act) => change((p) => kitchenAct(p, act))}
         onTapThing={() => undefined}
         onTapBuddy={(id) => {
@@ -119,6 +149,7 @@ export function HomeVisitScreen() {
         <View style={styles.tag}>
           <Text style={styles.tagText} numberOfLines={1}>🏠 {snap.name}'s home</Text>
         </View>
+        <CompanyPills pals={friends} onGo={(slot) => setArea(Math.min(snap.house.length - 1, slot))} />
         {line && homeTips ? (
           <Pressable onPress={() => setLine('')} style={styles.bubble} accessibilityRole="button" accessibilityLabel={line}>
             <Text style={styles.bubbleText}>{line}</Text>
