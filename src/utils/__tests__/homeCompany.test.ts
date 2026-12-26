@@ -1,9 +1,10 @@
 import type { HomeBuddy } from '@/components/BuddyRoom';
+import type { RoomThing } from '@/types';
 import { createMockNetwork } from '@/services/mockTransport';
 import { TownSession } from '@/services/townSession';
-import { atTheirFeet, buddiesNow, isCompany, isPal, palsIn, peopleToSend } from '@/utils/homeCompany';
+import { atTheirFeet, buddiesNow, isCompany, isPal, palsIn, peopleToSend, thingsNews } from '@/utils/homeCompany';
 import { GUEST_ME } from '@/utils/homeVisit';
-import { encodeMessage, HOST_ID, HOUSE_VERSION, parseMessage, PROTOCOL_VERSION, type InHouse } from '@/utils/multiplayer/protocol';
+import { encodeMessage, HOST_ID, HOUSE_VERSION, parseMessage, PROTOCOL_VERSION, THINGS_VERSION, type InHouse } from '@/utils/multiplayer/protocol';
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const who = (id: string, x = 0.1, on?: string): HomeBuddy => ({ id, emoji: '🦊', gift: null, name: id === GUEST_ME ? 'You' : 'Fox', spot: { x, y: 0.92, ...(on ? { on } : {}) }, fur: '#fff', belly: '#eee', dressed: {} });
@@ -88,5 +89,53 @@ describe('company at home', () => {
     expect(isPal('guest~me')).toBe(false);
     expect(atTheirFeet({ x: 1, y: 0.7, on: 'buddy:pal~p1~guest~me' }, isCompany)).toEqual({ x: 1, y: 0.9 });
     expect(atTheirFeet({ x: 1, y: 0.7, on: 'buddy:fox' }, isCompany)).toEqual({ x: 1, y: 0.7, on: 'buddy:fox' });
+  });
+});
+
+describe('things friends can see', () => {
+  const thing = (key: string, more: Partial<RoomThing> = {}): RoomThing => ({ key, itemId: 'ball', placed: true, x: 0.4, y: 0.8, ...more });
+
+  it('reads the messages, and drops bad ones', () => {
+    expect(PROTOCOL_VERSION).toBeGreaterThanOrEqual(THINGS_VERSION);
+    const out = { type: 'out' as const, id: 'a', out: { place: 'bakery' as const, things: [thing('t1')] } };
+    expect(parseMessage(encodeMessage(out))).toEqual(out);
+    const news = { type: 'home-things' as const, put: [thing('t1', { x: 4.2, on: 'table' })], gone: ['t2'] };
+    expect(parseMessage(encodeMessage(news))).toEqual(news);
+    expect(parseMessage(JSON.stringify({ type: 'out', out: { place: 'moon', things: [] } }))).toBeNull();
+    expect(parseMessage(JSON.stringify({ type: 'out', out: { place: 'bakery', things: [thing('t', { x: 7 })] } }))).toBeNull();
+    expect(parseMessage(JSON.stringify({ type: 'home-things', put: [{ key: 1 }], gone: [] }))).toBeNull();
+  });
+
+  it('things from a backpack show on every phone, also for someone who joins later, until they go back', async () => {
+    const [host, a, b] = await phones(3, 2);
+    const id = a.getState().myId;
+    a.setOut({ place: 'bakery', things: [thing('t1')] });
+    await tick();
+    expect(host.getState().outs[id].things).toEqual([thing('t1')]);
+    await join(b);
+    expect(b.getState().outs[id].place).toBe('bakery');
+    a.clearOut('library');
+    a.clearOut('bakery');
+    await tick();
+    expect(b.getState().outs[id].things).toEqual([]);
+  });
+
+  it("only someone visiting that home hears what changed there", async () => {
+    const [host, a, b] = await phones(3);
+    b.askHome(a.getState().myId, 'A');
+    await tick();
+    a.homeChanged([thing('t1')], ['t2']);
+    await tick();
+    // This phone has no home to send in the test, but the changes are kept for when it comes.
+    expect(b.getState().home?.news).toEqual({ t1: thing('t1'), t2: null });
+    expect(host.getState().home).toBeNull();
+    b.closeHome();
+  });
+
+  it('finds what was put out, moved and put away', () => {
+    const [ball, cup, bag] = [thing('ball'), thing('cup'), thing('bag', { placed: false })];
+    const news = thingsNews([ball, cup, bag], [ball, { ...cup, placed: false }, { ...bag, placed: true }]);
+    expect(news).toEqual({ put: [thing('bag')], gone: ['cup'] });
+    expect(thingsNews([ball], [{ ...ball }])).toEqual({ put: [], gone: [] });
   });
 });

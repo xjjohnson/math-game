@@ -5,6 +5,7 @@ import type { Peer, Transport } from '@/services/multiplayer';
 import { chalkboard, type Chalkboard } from '@/services/chalkboard';
 import { easelBoard, type EaselBoard } from '@/services/easel';
 import { createNearbyTransport } from '@/services/nearbyTransport';
+import type { RoomThing } from '@/types';
 import type { NumberLevel, PaintAction } from '@/utils/easel';
 import { assembleHome, type HomePart, type HomeSnapshot } from '@/utils/homeVisit';
 import { advertName, newToken, shownName, tokenOf } from '@/utils/multiplayer/autoHost';
@@ -22,6 +23,8 @@ import {
   type GameMessage,
   type InHouse,
   type OnFoot,
+  type OutThings,
+  MAX_THINGS_SENT,
   type PlayerInfo,
   type TownPerson,
   type TownPlace,
@@ -57,6 +60,8 @@ export interface TownState {
   feet: Record<string, OnFoot & { heard: number }>;
   /** Whose buddy home each friend is in, with their people there, by player id (never this phone's own). */
   houses: Record<string, InHouse>;
+  /** What friends have taken out of their backpacks in a town building, by player id (never this phone's own). */
+  outs: Record<string, OutThings>;
   /** The last honk at this player: who honked and when. */
   honked: { from: string; at: number } | null;
 }
@@ -88,6 +93,8 @@ export interface HomeVisit {
   name: string;
   status: 'loading' | 'ready' | 'none';
   snap: HomeSnapshot | null;
+  /** What the friend changed at home since the visit began, by thing key: how it is now, or null once it's put away. */
+  news: Record<string, RoomThing | null>;
 }
 
 /** How long to look for a friend's visit after tapping Join, and to wait for it to say welcome. */
@@ -118,6 +125,7 @@ const OFF: TownState = {
   cars: {},
   feet: {},
   houses: {},
+  outs: {},
   honked: null,
 };
 
@@ -396,7 +404,7 @@ export class TownSession {
     this.spots = kept;
     this.roster = [this.me];
     this.looking = false;
-    this.set({ myId: HOST_ID, found: [], reconnecting: false, joining: null, cars: {}, feet: {}, houses: {}, ...(notice ? { notice } : {}) });
+    this.set({ myId: HOST_ID, found: [], reconnecting: false, joining: null, cars: {}, feet: {}, houses: {}, outs: {}, ...(notice ? { notice } : {}) });
     try {
       await t.host(advertName(TOWN_MARK, this.token, `${stickerText(this.me.avatar)} ${this.me.name}`));
     } catch (e) {
@@ -511,6 +519,43 @@ export class TownSession {
     if (id !== this.state.myId) this.set({ houses: { ...this.state.houses, [id]: house } });
   }
 
+  // --- things from the backpack, and changes at home ---
+  private myOut: OutThings = { place: null, things: [] };
+
+  /** What this player has out of their backpack in a building: tell the friends (the host passes it on). */
+  setOut(out: OutThings) {
+    this.myOut = out;
+    if (this.state.status === 'hosting') this.sendToGuests({ type: 'out', id: HOST_ID, out });
+    else if (this.state.status === 'joined') this.send({ type: 'out', out });
+  }
+
+  /** Out of that building, so everything is back in the bag. */
+  clearOut(place: TownPlace) {
+    if (this.myOut.place === place) this.setOut({ place: null, things: [] });
+  }
+
+  private gotOut(id: string, out: OutThings) {
+    if (id !== this.state.myId) this.set({ outs: { ...this.state.outs, [id]: out } });
+  }
+
+  /** Something changed in this player's own home: tell whoever is visiting it. */
+  homeChanged(put: RoomThing[], gone: string[]) {
+    for (let i = 0; i < Math.max(put.length, gone.length); i += MAX_THINGS_SENT) {
+      const news = { put: put.slice(i, i + MAX_THINGS_SENT), gone: gone.slice(i, i + MAX_THINGS_SENT) };
+      if (this.state.status === 'hosting') this.sendToGuests({ type: 'home-things', id: HOST_ID, ...news });
+      else if (this.state.status === 'joined') this.send({ type: 'home-things', ...news });
+    }
+  }
+
+  private gotHomeNews(of: string, put: RoomThing[], gone: string[]) {
+    const h = this.state.home;
+    if (h?.of !== of) return;
+    const news = { ...h.news };
+    for (const t of put) news[t.key] = t;
+    for (const key of gone) news[key] = null;
+    this.set({ home: { ...h, news } });
+  }
+
   /** Honk at a friend's car. */
   honkAt(to: string) {
     if (to === this.state.myId) return;
@@ -578,7 +623,7 @@ export class TownSession {
   askHome(of: string, name: string) {
     if (!this.active || of === this.state.myId) return;
     this.homeParts = new Map();
-    this.set({ home: { of, name, status: 'loading', snap: null } });
+    this.set({ home: { of, name, status: 'loading', snap: null, news: {} } });
     if (this.state.status === 'hosting') this.send({ type: 'home-ask', of }, of);
     else this.send({ type: 'home-ask', of });
     if (this.homeTimer) clearTimeout(this.homeTimer);
@@ -762,6 +807,9 @@ export class TownSession {
         // And who is in whose home.
         if (this.myHouse.of) this.send({ type: 'house', id: HOST_ID, house: this.myHouse }, id);
         for (const [from, house] of Object.entries(this.state.houses)) if (house.of && from !== id) this.send({ type: 'house', id: from, house }, id);
+        // And what they have out of their backpacks.
+        if (this.myOut.place) this.send({ type: 'out', id: HOST_ID, out: this.myOut }, id);
+        for (const [from, out] of Object.entries(this.state.outs)) if (out.place && from !== id) this.send({ type: 'out', id: from, out }, id);
         // The newcomer's chalkboard gets what is on this one, added to what it already has
         // (it sends its own lines over too).
         for (const stroke of this.board.getStrokes()) this.send({ type: 'chalk', stroke }, id);
@@ -831,6 +879,16 @@ export class TownSession {
         this.gotHouse(id, message.house);
         this.sendToGuests({ type: 'house', id, house: message.house }, id);
         break;
+      case 'out':
+        if (!this.roster.some((p) => p.id === id)) return;
+        this.gotOut(id, message.out);
+        this.sendToGuests({ type: 'out', id, out: message.out }, id);
+        break;
+      case 'home-things':
+        if (!this.roster.some((p) => p.id === id)) return;
+        this.gotHomeNews(id, message.put, message.gone);
+        this.sendToGuests({ ...message, id }, id);
+        break;
       case 'honk':
         if (!this.roster.some((p) => p.id === id)) return;
         if (message.to === HOST_ID) this.gotHonk(id);
@@ -870,6 +928,7 @@ export class TownSession {
         for (const [id, spot] of mine) this.send({ type: 'move', id, ...spot });
         if (this.myFeet.at) this.send({ type: 'foot', foot: this.myFeet });
         if (this.myHouse.of) this.send({ type: 'house', house: this.myHouse });
+        if (this.myOut.place) this.send({ type: 'out', out: this.myOut });
         // My chalk lines join the host's board.
         for (const stroke of this.board.getStrokes()) this.send({ type: 'chalk', stroke });
         // If the host has no picture on its easel, mine goes up for everyone.
@@ -897,7 +956,8 @@ export class TownSession {
         const cars = Object.fromEntries(Object.entries(this.state.cars).filter(([id]) => here.has(id)));
         const feet = Object.fromEntries(Object.entries(this.state.feet).filter(([id]) => here.has(id)));
         const houses = Object.fromEntries(Object.entries(this.state.houses).filter(([id]) => here.has(id)));
-        this.set({ people: message.people, spots, cars, feet, houses });
+        const outs = Object.fromEntries(Object.entries(this.state.outs).filter(([id]) => here.has(id)));
+        this.set({ people: message.people, spots, cars, feet, houses, outs });
         break;
       }
       case 'move':
@@ -914,6 +974,12 @@ export class TownSession {
         break;
       case 'house':
         if (message.id) this.gotHouse(message.id, message.house);
+        break;
+      case 'out':
+        if (message.id) this.gotOut(message.id, message.out);
+        break;
+      case 'home-things':
+        if (message.id) this.gotHomeNews(message.id, message.put, message.gone);
         break;
       case 'honk':
         if (message.to === this.state.myId && message.from) this.gotHonk(message.from);
@@ -965,10 +1031,11 @@ export class TownSession {
   }
 
   private forgetFeet(id: string) {
-    if (!this.state.feet[id] && !this.state.houses[id]) return;
+    if (!this.state.feet[id] && !this.state.houses[id] && !this.state.outs[id]) return;
     const { [id]: _gone, ...feet } = this.state.feet;
     const { [id]: _left, ...houses } = this.state.houses;
-    this.set({ feet, houses });
+    const { [id]: _back, ...outs } = this.state.outs;
+    this.set({ feet, houses, outs });
   }
 
   /** Forget where a player's person and buddies were put. */

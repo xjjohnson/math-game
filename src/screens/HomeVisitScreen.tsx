@@ -18,7 +18,7 @@ import type { Profile, Room } from '@/types';
 import { kitchenAct } from '@/utils/kitchen';
 import { atTheirFeet, isPal, roomBeside, spotsIn } from '@/utils/homeCompany';
 import { GUEST_ME, guestsOf } from '@/utils/homeVisit';
-import { BUDDY_KEY, moveInRoom } from '@/utils/room';
+import { BUDDY_KEY, moveInRoom, setPlaced } from '@/utils/room';
 
 /**
  * A friend's buddy home, sent over Nearby while visiting in the community.
@@ -58,7 +58,7 @@ export function HomeVisitScreen() {
         return { ...snap.room, buddies: { ...snap.room.buddies, ...Object.fromEntries(arrivals) } };
       }
       const mine = new Set(now.things.map((t) => t.key));
-      return { ...now, things: [...now.things, ...snap.room.things.filter((t) => !mine.has(t.key))] };
+      return { ...now, things: [...now.things, ...snap.room.things.filter((t) => !mine.has(t.key) && home.news[t.key] !== null)] };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [home?.status, arrived]);
@@ -85,6 +85,30 @@ export function HomeVisitScreen() {
     for (const b of moved) theirs.current[b.id] = JSON.stringify(b.spot);
     setRoom((now) => (now ? { ...now, buddies: { ...now.buddies, ...Object.fromEntries(moved.map((b) => [b.id, b.spot])) } } : now));
   }, [live]);
+
+  // The same for things: what the friend puts out, moves, cooks or puts away changes here too.
+  const news = home?.news;
+  const seen = useRef<Record<string, unknown>>({});
+  const house = home?.snap?.house;
+  useEffect(() => {
+    if (!news || !ready || !me || !house) return;
+    const fresh = Object.entries(news).filter(([key, t]) => seen.current[key] !== t);
+    if (!fresh.length) return;
+    seen.current = { ...news };
+    setRoom((now) => {
+      if (!now) return now;
+      let next = now;
+      for (const [key, t] of fresh) {
+        if (t) next = { ...next, things: next.things.some((o) => o.key === key) ? next.things.map((o) => (o.key === key ? t : o)) : [...next.things, t] };
+        // Put away first, so whatever stood on it lands on the floor.
+        else {
+          const cleared = setPlaced({ ...me, room: next, house } as Profile, key, false).room;
+          next = { ...cleared, things: cleared.things.filter((o) => o.key !== key) };
+        }
+      }
+      return next;
+    });
+  }, [news, ready, house, me]);
 
   // Leaving this screen closes the visit to the home.
   useEffect(() => () => townSession().closeHome(), []);

@@ -166,6 +166,7 @@ interface Props {
 type Piece =
   | { key: string; kind: 'person'; person: TownPerson; spot: Spot; figure: FigureLook }
   | { key: string; kind: 'pal'; person: TownPerson; spot: Spot; figure: FigureLook; size: number }
+  | { key: string; kind: 'theirs'; label: string; thing: RoomThing; item: RoomItem; spot: Spot; size: number }
   | { key: string; kind: 'mine'; thing: RoomThing; item: RoomItem; spot: Spot; size: number }
   | { key: string; kind: 'prop'; prop: PropDef; spot: Spot; baked: boolean; shown: string; badge?: string; caption?: string; batter?: boolean };
 
@@ -174,7 +175,7 @@ const LOLO_SIZE = 0.1;
 /** The tallest a buddy hanging off the bakery's mixer is drawn, as a share of the room's height. */
 const MIXER_HANG_TALL = 0.15;
 
-/** Your own things out of the backpack are pieces too, on this phone only: friends don't see them. */
+/** Your own things out of the backpack are pieces too. Friends see them, but only you can move them. */
 const MINE = 'mine:';
 
 /** How big a room thing is drawn, compared with the usual size. */
@@ -188,7 +189,7 @@ const scaleOf = (prop: PropDef): number => prop.scale ?? (prop.big ? 1.4 : 1);
  */
 export function CommunityRoom({ place, onDoor, onExit }: Props) {
   const profile = useActiveProfile();
-  const { people, spots, myId, waves, status, look } = useTownState();
+  const { people, spots, myId, waves, status, look, outs } = useTownState();
   const hiding = profile ? hidingAt(profile, dateKey()) : null;
   const lolo = hiding?.kind === 'town' && hiding.place === place ? hiding : null;
   const [size, setSize] = useState({ w: 0, h: 0 });
@@ -510,6 +511,19 @@ export function CommunityRoom({ place, onDoor, onExit }: Props) {
     setOutSpots((s) => ({ ...s, [key]: settle(place as InsidePlace, {}, x, 0.74 + (n % 2) * 0.05) }));
   };
 
+  // Friends see what's out, and where.
+  const outNow = JSON.stringify(
+    inside
+      ? inBag.flatMap(({ packed: _packed, borrowed: _borrowed, ...t }) => (outSpots[t.key] ? [{ ...t, ...outSpots[t.key], placed: true }] : []))
+      : [],
+  );
+  useEffect(() => {
+    if (visiting && inside) townSession().setOut({ place, things: JSON.parse(outNow) as RoomThing[] });
+  }, [visiting, status, myId, inside, place, outNow]);
+  useEffect(() => {
+    if (inside) return () => townSession().clearOut(place);
+  }, [inside, place]);
+
   /** People and buddies stand as tall as the size chart says, next to a grown-up `token` high. */
   const sizeOf = (figure: FigureLook) => Math.round(token * figureTall(figure));
   const propSize = Math.round(token * THING_TALL);
@@ -521,6 +535,15 @@ export function CommunityRoom({ place, onDoor, onExit }: Props) {
       const item = findRoomItem(thing.itemId);
       if (!spot || !item || !inside) return [];
       return [{ key: MINE + thing.key, kind: 'mine', thing, item, spot, size: Math.round((token * item.size) / BUDDY_SIZE) }];
+    }),
+    ...here.flatMap((p): Piece[] => {
+      const out = p.id === self ? undefined : outs[p.id];
+      if (!inside || out?.place !== place) return [];
+      return out.things.flatMap((thing): Piece[] => {
+        const item = findRoomItem(thing.itemId);
+        if (!item) return [];
+        return [{ key: `theirs:${p.id}/${thing.key}`, kind: 'theirs', label: `${p.name}'s ${item.name.toLowerCase()}`, thing, item, spot: { x: thing.x, y: thing.y }, size: Math.round((token * item.size) / BUDDY_SIZE) }];
+      });
     }),
     ...here.flatMap((p, i) => {
       const spot = standSpot(spotsNow[p.id], i, inside, here.length, park);
@@ -613,6 +636,10 @@ export function CommunityRoom({ place, onDoor, onExit }: Props) {
           ...(bakery ? { fit: inRoom, land: (s: Spot) => (grabsMixer(s) ? MIXER_HANG : onFloor(s)) } : {}),
           ...playground(piece.key),
         };
+      }
+      if (piece.kind === 'theirs') {
+        // A friend's own thing: only their phone moves it.
+        return { key: piece.key, enabled: false, spot: piece.spot, box: { left: x, top: y, width: 0, height: 0 }, fit: inRoom };
       }
       if (piece.kind === 'mine') {
         const box = Math.max(48, piece.size * 1.25);
@@ -715,8 +742,10 @@ export function CommunityRoom({ place, onDoor, onExit }: Props) {
                   h={h}
                   size={piece.size}
                 />
+              ) : piece.kind === 'theirs' ? (
+                <Mine key={piece.key} label={piece.label} item={piece.item} thing={piece.thing} spot={spot} lifted={false} w={roomW} h={h} size={piece.size} />
               ) : piece.kind === 'mine' ? (
-                <Mine key={piece.key} item={piece.item} thing={piece.thing} spot={spot} lifted={!!held} w={roomW} h={h} size={piece.size} />
+                <Mine key={piece.key} label={`Your ${piece.item.name.toLowerCase()}. Drag to move, or drop it on the backpack.`} item={piece.item} thing={piece.thing} spot={spot} lifted={!!held} w={roomW} h={h} size={piece.size} />
               ) : (
                 <Prop
                   key={piece.key}
@@ -1398,11 +1427,12 @@ function PropImpl({ prop, shown, badge, caption, batter, said, splash, spot: at,
 }
 
 /** One of your own things out of the backpack. */
-const Mine = memo(function Mine({ item, thing, spot, lifted, w, h, size }: { item: RoomItem; thing: RoomThing; spot: Spot; lifted: boolean; w: number; h: number; size: number }) {
+/** Something out of a backpack, this player's or a friend's. */
+const Mine = memo(function Mine({ label, item, thing, spot, lifted, w, h, size }: { label: string; item: RoomItem; thing: RoomThing; spot: Spot; lifted: boolean; w: number; h: number; size: number }) {
   const box = size * 1.25;
   return (
     <Glide
-      accessibilityLabel={`Your ${item.name.toLowerCase()}. Drag to move, or drop it on the backpack.`}
+      accessibilityLabel={label}
       left={spot.x * w - box / 2}
       top={spot.y * h - box + size * 0.1}
       instant={lifted}

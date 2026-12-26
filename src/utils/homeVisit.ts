@@ -260,6 +260,11 @@ function buddiesOk(buddies: unknown): buddies is HomeBuddy[] {
   );
 }
 
+/** Things sent by another phone, or null if they don't look right. */
+export function parseThings(v: unknown, most: number): RoomThing[] | null {
+  return thingsOk(v, most) && v.every((t) => plain(t)) ? v : null;
+}
+
 /** People in a home sent by another phone, or null if they don't look right. */
 export function parseHomePeople(v: unknown): HomeBuddy[] | null {
   return buddiesOk(v) && v.every((b) => plain(b)) ? v : null;

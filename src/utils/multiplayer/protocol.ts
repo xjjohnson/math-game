@@ -11,10 +11,11 @@ import {
   type PaintAction,
 } from '@/utils/easel';
 import type { HomeBuddy } from '@/components/BuddyRoom';
-import { parseHomePart, parseHomePeople, type HomePart } from '@/utils/homeVisit';
+import type { RoomThing } from '@/types';
+import { parseHomePart, parseHomePeople, parseThings, type HomePart } from '@/utils/homeVisit';
 
 /** Bump when messages change shape, so phones on different builds say so instead of misbehaving. */
-export const PROTOCOL_VERSION = 14;
+export const PROTOCOL_VERSION = 15;
 
 /**
  * The oldest version that can still play matches with this one. v5 only added
@@ -130,6 +131,20 @@ export interface InHouse {
   of: string | null;
   who: HomeBuddy[];
 }
+
+/**
+ * The first version where friends see things from each other's backpacks in town, and what the
+ * owner puts out or moves at home while they visit (v15). Older phones ignore both.
+ */
+export const THINGS_VERSION = 15;
+
+/** The things a player has taken out of their backpack in a town building (x, y are in the room); null for nowhere. */
+export interface OutThings {
+  place: TownPlace | null;
+  things: RoomThing[];
+}
+/** Most things in one of these messages; a longer list goes as several. */
+export const MAX_THINGS_SENT = 60;
 
 /** Chalk colors on the school board; 0 is the eraser (it draws in the board's own green). */
 export const CHALK_COLORS = ['#2F5D46', '#FFFFFF', '#FFF176', '#F48FB1', '#81D4FA', '#FFB74D'] as const;
@@ -267,7 +282,11 @@ export type GameMessage =
   /** Town (v13): a player and their buddies on foot. Guests send their own (no id); the host passes it on with the sender's id. */
   | { type: 'foot'; id?: string; foot: OnFoot }
   /** Homes (v14): whose home a player is in, with their people. Guests send their own (no id); the host passes it on with the sender's id. */
-  | { type: 'house'; id?: string; house: InHouse };
+  | { type: 'house'; id?: string; house: InHouse }
+  /** Out of the backpack in town (v15): guests send their own (no id); the host passes it on with the sender's id. */
+  | { type: 'out'; id?: string; out: OutThings }
+  /** What changed in the sender's own home (v15), for whoever is visiting it: things put out or changed, and keys put away. */
+  | { type: 'home-things'; id?: string; put: RoomThing[]; gone: string[] };
 
 export function encodeMessage(message: GameMessage): string {
   return JSON.stringify(message);
@@ -448,6 +467,17 @@ export function parseMessage(text: string): GameMessage | null {
       if (!h || (h.of !== null && !isId(h.of))) return null;
       const who = parseHomePeople(h.who);
       return who ? { type: 'house', ...(isId(m.id) ? { id: m.id } : {}), house: { of: h.of, who } } : null;
+    }
+    case 'out': {
+      const o = m.out as Record<string, unknown> | undefined;
+      const things = parseThings(o?.things, MAX_THINGS_SENT);
+      if (!o || !things || (o.place !== null && !isPlace(o.place)) || !things.every((t) => isUnit(t.x) && isUnit(t.y))) return null;
+      return { type: 'out', ...(isId(m.id) ? { id: m.id } : {}), out: { place: o.place, things } };
+    }
+    case 'home-things': {
+      const put = parseThings(m.put, MAX_THINGS_SENT);
+      if (!put || !Array.isArray(m.gone) || m.gone.length > MAX_THINGS_SENT || !m.gone.every(isId)) return null;
+      return { type: 'home-things', ...(isId(m.id) ? { id: m.id } : {}), put, gone: m.gone };
     }
     case 'foot': {
       const f = m.foot as Record<string, unknown> | undefined;
